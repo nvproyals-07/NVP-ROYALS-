@@ -113,6 +113,7 @@
   <button data-v="bills" onclick="go('bills')">Bills</button>
   <button data-v="exp" onclick="go('exp')">Expenses</button>
   <button data-v="orders" onclick="go('orders')">Orders</button>
+  <button data-v="shop" onclick="go('shop')">Shop</button>
   <button data-v="cust" onclick="go('cust')">Customers</button>
 </nav>
 
@@ -160,6 +161,7 @@
       <div class="switch">
         <button id="swCustomer" class="on" onclick="setType('customer')">Customer</button>
         <button id="swDistributor" onclick="setType('distributor')">Distributor</button>
+        <button id="swRetail" onclick="setType('retail')">Retail</button>
       </div>
 
       <div class="card">
@@ -193,13 +195,22 @@
           </div>
         </div>
 
-        <div class="sec">Stock</div>
+        <div id="paneRetail" class="hidden">
+        <div class="sec">Retail price — Walk-in customer</div>
+        <div class="row2">
+          <div><label>Per pack (₹)</label><input id="f_ror" inputmode="decimal" placeholder="70"></div>
+          <div><label>Per box (₹)</label><input id="f_rbr" inputmode="decimal" placeholder="780"></div>
+        </div>
+      </div>
+
+      <div class="sec">Stock</div>
         <div class="row2">
           <div><label>Packs in stock</label><input id="f_stock" inputmode="numeric" placeholder="100"></div>
           <div><label>Minimum stock</label><input id="f_minstock" inputmode="numeric" placeholder="10"></div>
         </div>
 
         <label style="margin-top:12px">Photos (10 tak)</label><input id="f_photo" type="file" accept="image/*" multiple>
+        <label>Video (optional)</label><input id="f_video" type="file" accept="video/*">
         <p style="color:var(--muted);font-size:11.5px;margin:5px 0 0" id="photoNote"></p>
         <button class="btn" id="saveBtn" onclick="saveItem()">Save Item</button>
         <button class="btn line sm hidden" id="cancelBtn" onclick="resetForm()" style="margin-top:7px">Cancel edit</button>
@@ -292,6 +303,38 @@
       </div>
     </div>
 
+    <!-- ================= SHOP PRODUCTS (retail) ================= -->
+    <div class="view hidden" id="v-shop">
+      <div class="card">
+        <h1 id="shopFormTitle">Add shop product</h1>
+        <p style="color:var(--muted);font-size:12.5px;margin:0 0 6px">Ye products website ke <b>Products</b> page par sabko dikhte hain (bina login).</p>
+        <label>Product name *</label><input id="s_name" placeholder="Agarbatti Pack 12">
+        <label>Details</label><input id="s_det" placeholder="Chandan fragrance, 12 sticks">
+        <div class="row2">
+          <div><label>Category</label><input id="s_cat" placeholder="Agarbatti"></div>
+          <div><label>MRP (₹)</label><input id="s_mrp" inputmode="decimal" placeholder="80"></div>
+        </div>
+        <div class="row2">
+          <div><label>Price per pack (₹) *</label><input id="s_pp" inputmode="decimal" placeholder="70"></div>
+          <div><label>Price per box (₹)</label><input id="s_pb" inputmode="decimal" placeholder="780"></div>
+        </div>
+        <div class="row2">
+          <div><label>Stock</label><input id="s_stock" inputmode="numeric" placeholder="50"></div>
+          <div><label>Pieces per pack</label><input id="s_ppo" inputmode="numeric" placeholder="12"></div>
+        </div>
+        <label>Photos (10 tak)</label><input id="s_photo" type="file" accept="image/*" multiple>
+        <label>Video (optional)</label><input id="s_video" type="file" accept="video/*">
+        <p style="color:var(--muted);font-size:11.5px;margin:5px 0 0" id="s_note"></p>
+        <button class="btn" id="shopSaveBtn" onclick="saveShop()">Save shop product</button>
+        <button class="btn line sm hidden" id="shopCancelBtn" onclick="resetShop()" style="margin-top:7px">Cancel edit</button>
+        <p class="msg" id="s_msg"></p>
+      </div>
+      <div class="card">
+        <h2>Shop products</h2>
+        <div id="shopList"><div class="empty">Loading…</div></div>
+      </div>
+    </div>
+
     <!-- ================= CUSTOMERS ================= -->
     <div class="view hidden" id="v-cust">
       <div class="card">
@@ -365,7 +408,7 @@ function checkAdmin(){
 function logout(){ sb.auth.signOut().then(function(){ location.reload(); }); }
 
 function go(v){
-  ["dash","items","bills","exp","orders","cust"].forEach(function(x){
+  ["dash","items","bills","exp","orders","shop","cust"].forEach(function(x){
     $("v-"+x).classList.toggle("hidden", x!==v);
   });
   document.querySelectorAll("#nav button").forEach(function(b){
@@ -376,7 +419,7 @@ function go(v){
 
 /* ================= LOAD ================= */
 function loadAll(){
-  loadItems(); loadCust(); loadBills(); loadExp(); loadOrders();
+  loadItems(); loadCust(); loadBills(); loadExp(); loadOrders(); loadRetailOrders(); loadShop();
 }
 
 function loadItems(){
@@ -457,8 +500,10 @@ function setType(t){
   PTYPE=t;
   $("swCustomer").classList.toggle("on", t==="customer");
   $("swDistributor").classList.toggle("on", t==="distributor");
+  $("swRetail").classList.toggle("on", t==="retail");
   $("paneCustomer").classList.toggle("hidden", t!=="customer");
   $("paneDistributor").classList.toggle("hidden", t!=="distributor");
+  $("paneRetail").classList.toggle("hidden", t!=="retail");
   renderItems();
 }
 
@@ -481,6 +526,8 @@ function saveItem(){
     rate_box_customer: ($("f_rbc").value||"").trim()||null,
     rate_outer_distributor: rod||null,
     rate_box_distributor: ($("f_rbd").value||"").trim()||null,
+    rate_outer_retail: ($("f_ror").value||"").trim()||null,
+    rate_box_retail: ($("f_rbr").value||"").trim()||null,
     stock_outer: ($("f_stock").value||"").trim()||null,
     min_stock: ($("f_minstock").value||"").trim()||null,
     active:true
@@ -504,7 +551,18 @@ function saveItem(){
   }
   var files = $("f_photo").files ? Array.prototype.slice.call($("f_photo").files) : [];
   files = files.slice(0, 10);
+  var vfile = $("f_video").files && $("f_video").files[0];
 
+  if(vfile){
+    say("f_msg","Video upload ho rahi hai…");
+    var vpath = Date.now() + "_v_" + (vfile.name||"video.mp4").replace(/[^a-zA-Z0-9._-]/g,"_");
+    sb.storage.from("products").upload(vpath, vfile, {upsert:true}).then(function(vr){
+      if(!vr.error) row.video_url = sb.storage.from("products").getPublicUrl(vpath).data.publicUrl;
+      afterVideo();
+    });
+  } else afterVideo();
+
+  function afterVideo(){
   if(files.length){
     say("f_msg","Photos upload ho rahi hain…");
     var urls=[], doneCount=0;
@@ -520,12 +578,13 @@ function saveItem(){
       });
     });
   } else done(null);
+  }
 }
 
 function resetForm(){
   EDIT=null;
-  ["f_name","f_ppo","f_opb","f_code","f_cat","f_hsn","f_mrp","f_roc","f_rbc","f_rod","f_rbd","f_stock","f_minstock"].forEach(function(id){$(id).value="";});
-  $("f_photo").value=""; $("photoNote").textContent="";
+  ["f_name","f_ppo","f_opb","f_code","f_cat","f_hsn","f_mrp","f_roc","f_rbc","f_rod","f_rbd","f_ror","f_rbr","f_stock","f_minstock"].forEach(function(id){$(id).value="";});
+  $("f_photo").value=""; $("f_video").value=""; $("photoNote").textContent="";
   $("formTitle").textContent="Add Item"; $("saveBtn").textContent="Save Item";
   $("cancelBtn").classList.add("hidden");
 }
@@ -534,9 +593,10 @@ function renderItems(){
   var box=$("itemList");
   if(!ITEMS.length){ box.innerHTML="<div class='empty'>Abhi koi item nahi hai.</div>"; return; }
   box.innerHTML=ITEMS.map(function(p){
-    var rate=(PTYPE==="distributor")
-      ? "Distributor: pack "+money(p.rate_outer_distributor)+(p.rate_box_distributor?" · box "+money(p.rate_box_distributor):"")
-      : "Customer: pack "+money(p.rate_outer_customer)+(p.rate_box_customer?" · box "+money(p.rate_box_customer):"");
+    var rate;
+    if(PTYPE==="distributor") rate="Distributor: pack "+money(p.rate_outer_distributor)+(p.rate_box_distributor?" · box "+money(p.rate_box_distributor):"");
+    else if(PTYPE==="retail") rate="Retail: pack "+money(p.rate_outer_retail)+(p.rate_box_retail?" · box "+money(p.rate_box_retail):"");
+    else rate="Customer: pack "+money(p.rate_outer_customer)+(p.rate_box_customer?" · box "+money(p.rate_box_customer):"");
     return "<div class='prod'>"+
       (p.photo_url?"<img src='"+p.photo_url+"' alt=''>":"<div style='width:52px;height:52px;border-radius:9px;background:#0C2551'></div>")+
       ""+
@@ -562,10 +622,12 @@ function editItem(id){
   $("f_rbc").value=(p.rate_box_customer===null||p.rate_box_customer===undefined)?"":p.rate_box_customer;
   $("f_rod").value=(p.rate_outer_distributor===null||p.rate_outer_distributor===undefined)?"":p.rate_outer_distributor;
   $("f_rbd").value=(p.rate_box_distributor===null||p.rate_box_distributor===undefined)?"":p.rate_box_distributor;
+  $("f_ror").value=(p.rate_outer_retail===null||p.rate_outer_retail===undefined)?"":p.rate_outer_retail;
+  $("f_rbr").value=(p.rate_box_retail===null||p.rate_box_retail===undefined)?"":p.rate_box_retail;
   $("f_stock").value=(p.stock_outer===null||p.stock_outer===undefined)?"":p.stock_outer;
   $("f_minstock").value=(p.min_stock===null||p.min_stock===undefined)?"":p.min_stock;
   var cnt = (p.photos && p.photos.length) ? p.photos.length : (p.photo_url?1:0);
-  $("photoNote").textContent = cnt ? (cnt+" photo lagi hui hain — badalni ho to nayi chuno (purani hat jayengi).") : "";
+  $("photoNote").textContent = (cnt ? cnt+" photo lagi hui hain" : "") + (p.video_url ? (cnt?" · ":"")+"video lagi hai" : "") + (cnt||p.video_url ? " — badalna ho to naya chuno (purana hat jayega)." : "");
   $("formTitle").textContent="Edit Item"; $("saveBtn").textContent="Update Item";
   $("cancelBtn").classList.remove("hidden"); window.scrollTo(0,0);
 }
@@ -912,6 +974,112 @@ function delExp(id){
   });
 }
 
+/* ================= SHOP PRODUCTS ================= */
+var SHOP = [], SEDIT = null;
+
+function loadShop(){
+  sb.from("shop_products").select("*").order("sort_order").then(function(r){
+    SHOP = r.data || []; renderShop();
+  });
+}
+
+function renderShop(){
+  var box = $("shopList");
+  if(!SHOP.length){ box.innerHTML = "<div class='empty'>Abhi koi shop product nahi hai.</div>"; return; }
+  box.innerHTML = SHOP.map(function(p){
+    var pics = (p.photos && p.photos.length) ? p.photos : (p.photo_url ? [p.photo_url] : []);
+    return "<div class='prod'>" +
+      (pics.length ? "<img src='" + pics[0] + "' alt=''>" : "<div style='width:52px;height:52px;border-radius:9px;background:#0C2551'></div>") +
+      "<div style='flex:1;min-width:0'><div class='nm'>" + esc(p.name) + "</div>" +
+      "<div class='meta'>pack " + money(p.price_pack) + (p.price_box ? " · box " + money(p.price_box) : "") +
+        (p.stock ? " · stock " + p.stock : "") + (pics.length > 1 ? " · " + pics.length + " photos" : "") +
+        (p.video_url ? " · video" : "") + "</div>" +
+      "<div class='acts'><button class='btn sm line' onclick='editShop(" + p.id + ")'>Edit</button>" +
+      "<button class='btn sm line' onclick='delShop(" + p.id + ")'>Delete</button></div></div></div>";
+  }).join("");
+}
+
+function saveShop(){
+  var name = ($("s_name").value||"").trim();
+  var pp = ($("s_pp").value||"").trim();
+  if(!name || !pp){ say("s_msg","Naam aur price per pack zaroori hai.","bad"); return; }
+
+  var row = {
+    name:name,
+    details:($("s_det").value||"").trim(),
+    category:($("s_cat").value||"").trim(),
+    mrp:($("s_mrp").value||"").trim()||null,
+    price_pack:pp,
+    price_box:($("s_pb").value||"").trim()||null,
+    stock:($("s_stock").value||"").trim()||null,
+    pieces_per_outer:($("s_ppo").value||"").trim()||12,
+    active:true
+  };
+
+  var files = $("s_photo").files ? Array.prototype.slice.call($("s_photo").files).slice(0,10) : [];
+  var vfile = $("s_video").files && $("s_video").files[0];
+
+  function uploadAll(cb){
+    var urls = [], pending = files.length + (vfile?1:0);
+    if(!pending) return cb();
+    files.forEach(function(f,i){
+      var path = Date.now() + "_s" + i + "_" + (f.name||"p.jpg").replace(/[^a-zA-Z0-9._-]/g,"_");
+      sb.storage.from("products").upload(path, f, {upsert:true}).then(function(r){
+        if(!r.error) urls.push(sb.storage.from("products").getPublicUrl(path).data.publicUrl);
+        if(--pending === 0){ if(urls.length){ row.photos = urls; row.photo_url = urls[0]; } cb(); }
+      });
+    });
+    if(vfile){
+      var vpath = Date.now() + "_sv_" + (vfile.name||"v.mp4").replace(/[^a-zA-Z0-9._-]/g,"_");
+      sb.storage.from("products").upload(vpath, vfile, {upsert:true}).then(function(r){
+        if(!r.error) row.video_url = sb.storage.from("products").getPublicUrl(vpath).data.publicUrl;
+        if(--pending === 0){ if(urls.length){ row.photos = urls; row.photo_url = urls[0]; } cb(); }
+      });
+    }
+  }
+
+  say("s_msg","Saving…");
+  uploadAll(function(){
+    var q = SEDIT ? sb.from("shop_products").update(row).eq("id", SEDIT)
+                  : sb.from("shop_products").insert([row]);
+    q.then(function(r){
+      if(r.error){ say("s_msg","Could not save: " + r.error.message,"bad"); return; }
+      say("s_msg", SEDIT ? "Product updated." : "Product saved.","ok");
+      resetShop(); loadShop();
+    });
+  });
+}
+
+function resetShop(){
+  SEDIT = null;
+  ["s_name","s_det","s_cat","s_mrp","s_pp","s_pb","s_stock","s_ppo"].forEach(function(id){ $(id).value=""; });
+  $("s_photo").value=""; $("s_video").value=""; $("s_note").textContent="";
+  $("shopFormTitle").textContent="Add shop product"; $("shopSaveBtn").textContent="Save shop product";
+  $("shopCancelBtn").classList.add("hidden");
+}
+
+function editShop(id){
+  var p = SHOP.filter(function(x){return x.id===id;})[0]; if(!p) return;
+  SEDIT = id;
+  $("s_name").value=p.name||""; $("s_det").value=p.details||""; $("s_cat").value=p.category||"";
+  $("s_mrp").value=(p.mrp===null||p.mrp===undefined)?"":p.mrp;
+  $("s_pp").value=(p.price_pack===null||p.price_pack===undefined)?"":p.price_pack;
+  $("s_pb").value=(p.price_box===null||p.price_box===undefined)?"":p.price_box;
+  $("s_stock").value=(p.stock===null||p.stock===undefined)?"":p.stock;
+  $("s_ppo").value=p.pieces_per_outer||12;
+  var pics=(p.photos&&p.photos.length)?p.photos.length:(p.photo_url?1:0);
+  $("s_note").textContent = (pics?pics+" photo lagi hain":"") + (p.video_url?" · video lagi hai":"") + ((pics||p.video_url)?" — naya chunne par purana hat jayega":"");
+  $("shopFormTitle").textContent="Edit shop product"; $("shopSaveBtn").textContent="Update shop product";
+  $("shopCancelBtn").classList.remove("hidden"); window.scrollTo(0,0);
+}
+
+function delShop(id){
+  if(!confirm("Delete this shop product?")) return;
+  sb.from("shop_products").delete().eq("id",id).then(function(r){
+    if(r.error){ alert(r.error.message); return; } loadShop();
+  });
+}
+
 /* ================= ORDERS ================= */
 var ORDERS=[], ORD_ITEMS={};
 function loadOrders(){
@@ -925,9 +1093,82 @@ function loadOrders(){
     });
   });
 }
+var RETAIL=[];
+function loadRetailOrders(){
+  sb.from("retail_orders").select("*").order("id",{ascending:false}).limit(60).then(function(r){
+    RETAIL=r.data||[]; renderOrders();
+  });
+}
+
+function renderRetailOrders(){
+  if(!RETAIL.length) return "";
+  return "<h2 style='margin-top:18px'>Retail orders (walk-in)</h2>" + RETAIL.map(function(o){
+    var its = o.items || [];
+    var lines = its.map(function(x){
+      return "<div class='meta'>"+esc(x.product_name)+" — "+x.qty+" "+x.unit+" × "+money(x.rate)+" = "+money(x.amount)+"</div>";
+    }).join("");
+    var act = o.status==="pending"
+      ? "<button class='btn sm' style='margin-top:6px' onclick='approveRetail("+o.id+")'>Approve &amp; Bill</button>"
+      : (o.status==="approved"
+          ? "<button class='btn sm line' style='margin-top:6px' onclick='openBill("+o.bill_id+")'>View Bill</button>"
+          : "<span class='meta'>Rejected</span>");
+    return "<div class='bill'><div class='nm'>"+esc(o.name)+" · "+money(o.total)+"</div>"+
+      "<div class='meta'>"+new Date(o.created_at).toLocaleDateString()+" · "+esc(o.phone||"")+" · "+(o.status||"")+"</div>"+
+      (o.address?"<div class='meta'>"+esc(o.address)+"</div>":"")+
+      lines + "<div style='margin-top:5px'>"+act+"</div></div>";
+  }).join("");
+}
+
+function approveRetail(id){
+  var o = RETAIL.filter(function(x){return x.id===id;})[0];
+  if(!o) return;
+  var dIn = prompt("Delivery kitne din me? (number likhein, jaise 3)", "3");
+  if(dIn === null) return;
+  var days = parseInt(dIn, 10);
+  if(isNaN(days) || days < 1) days = 3;
+  var its = o.items || [];
+  if(!its.length){ alert("Is order me koi item nahi."); return; }
+  var sub = its.reduce(function(a,x){return a+Number(x.amount||0);},0);
+  var billNo = "NVP-R"+String(Date.now()).slice(-5);
+  var bill = { bill_no:billNo, customer_id:null, customer_name:o.name||"",
+               customer_phone:o.phone||"", bill_date:new Date().toISOString().slice(0,10),
+               subtotal:sub, discount:0, gst_pct:0, gst_amount:0, total:sub, payment_mode:"cod",
+               note:"Retail order · "+(o.address||"") };
+  sb.from("bills").insert([bill]).select().single().then(function(r){
+    if(r.error){ alert("Bill nahi bana: "+r.error.message); return; }
+    var billId = r.data.id;
+    var rows = its.map(function(x){
+      return { bill_id:billId, product_id:x.product_id, product_name:x.product_name,
+               unit:x.unit, qty:x.qty, rate:x.rate, amount:x.amount };
+    });
+    sb.from("bill_items").insert(rows).then(function(){
+      sb.from("retail_orders").update({status:"approved", bill_id:billId, delivery_days:days}).eq("id",id).then(function(){
+        its.forEach(function(x){
+          var p = ITEMS.filter(function(q){return String(q.id)===String(x.product_id);})[0];
+          if(!p || p.stock_outer===null || p.stock_outer===undefined) return;
+          var used = x.unit==="box" ? Number(x.qty)*(p.outers_per_box||12) : Number(x.qty);
+          sb.from("products").update({stock_outer:Math.max(0,Number(p.stock_outer)-used)}).eq("id",p.id).then(function(){});
+        });
+        LAST={bill:Object.assign({},bill,{id:billId}), items:rows};
+        go("bills"); showInvoice(LAST);
+        var ph = String(o.phone||"").replace(/\D/g,""); if(ph.length===10) ph = "91"+ph;
+        var msg = "Namaste " + (o.name||"") + " ji,\n\nAapka NVP ROYALS order mil gaya hai. " +
+                  days + " din me aapka order pahunch jayega.\nBill: " + billNo + " · Total: Rs " + sub.toFixed(0) +
+                  "\n\nHello! Your NVP ROYALS order is accepted. It will be delivered in " + days + " days.\n\n— NVP ROYALS GROUP OF INDUSTRIES";
+        setTimeout(function(){ window.open("https://wa.me/" + ph + "?text=" + encodeURIComponent(msg), "_blank"); }, 400);
+        loadRetailOrders(); loadBills(); loadItems();
+      });
+    });
+  });
+}
+
 function renderOrders(){
   var box=$("orderList");
-  if(!ORDERS.length){ box.innerHTML="<div class='empty'>Abhi koi order nahi aaya.</div>"; return; }
+  var retailHtml = renderRetailOrders();
+  if(!ORDERS.length){
+    box.innerHTML = "<div class='empty'>Abhi koi website order nahi aaya.</div>" + retailHtml;
+    return;
+  }
   box.innerHTML=ORDERS.map(function(o){
     var its=ORD_ITEMS[o.id]||[];
     var lines=its.map(function(x){
@@ -942,7 +1183,7 @@ function renderOrders(){
     return "<div class='bill'><div class='nm'>"+esc(o.customer_name||"")+" · "+money(o.total)+"</div>"+
       "<div class='meta'>"+new Date(o.created_at).toLocaleDateString()+" · "+(o.status||"")+" · "+esc(o.customer_phone||"")+"</div>"+
       lines + "<div style='margin-top:5px'>"+act+"</div></div>";
-  }).join("");
+  }).join("") + retailHtml;
 }
 
 function approveOrder(id){
