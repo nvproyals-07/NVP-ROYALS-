@@ -292,6 +292,7 @@
       <div class="eyebrow" data-i18n="pr.eyebrow">Our Products</div>
       <h1 data-i18n="pr.title">Products</h1>
       <p class="muted" data-i18n="pr.sub">Choose a product, add it to the cart, and place your order with your name and address. No login needed.</p>
+      <input id="rSearch" placeholder="Search products…" oninput="filterShop()" style="margin-bottom:12px">
       <div id="rGrid"><p class="muted" style="font-size:13px">Loading…</p></div>
     </div>
 
@@ -304,13 +305,10 @@
         <p class="muted" id="dDetails" style="margin:0 0 8px;font-size:13px"></p>
         <div class="price-row"><span class="big" id="dPrice"></span><span class="strike" id="dMrp"></span><span class="off" id="dOff"></span></div>
         <p class="muted" id="dPack" style="font-size:12.5px;margin:6px 0 0"></p>
-        <div class="row2" style="display:flex;gap:9px;margin-top:12px">
-          <div style="flex:1"><label data-i18n="sh.unit">Buy by</label>
-            <select id="dUnit" onchange="detailPrice()"><option value="pack">Pack</option><option value="box">Box</option></select>
-          </div>
-          <div style="flex:1"><label data-i18n="sh.qty">Quantity</label>
-            <div class="qtybox"><button onclick="dQty(-1)">−</button><input id="dQty" value="1" readonly><button onclick="dQty(1)">+</button></div>
-          </div>
+        <div id="dSizes" style="margin-top:12px"></div>
+        <div style="margin-top:12px">
+          <label data-i18n="sh.qty">Quantity</label>
+          <div class="qtybox" style="max-width:150px"><button onclick="dQty(-1)">−</button><input id="dQty" value="1" readonly><button onclick="dQty(1)">+</button></div>
         </div>
         <div class="acts2">
           <button class="btn line" onclick="detailAdd(false)" data-i18n="sh.addcart">Add to cart</button>
@@ -602,20 +600,38 @@ function loadRetail(){
   sb.from("shop_products").select("*").order("sort_order").then(function(r){
     if(r.error){ box.innerHTML = "<p class='muted' style='font-size:13px'>Products load nahi hue.</p>"; return; }
     RPROD = r.data || [];
-    if(!RPROD.length){ box.innerHTML = "<p class='muted' style='font-size:13px'>Abhi koi product nahi hai.</p>"; return; }
-    box.innerHTML = RPROD.map(function(p){
-      var pics = (p.photos && p.photos.length) ? p.photos : (p.photo_url ? [p.photo_url] : []);
-      var main = pics.length ? pics[0] : "";
-      return "<div class='pcard' onclick='openDetail(" + p.id + ")'>" +
-        (main ? "<div class='shot'><img src='" + main + "' alt=''></div>" : "") +
-        "<div class='body'>" +
-        "<div class='nm'>" + p.name + "</div>" +
-        (p.details ? "<div class='meta'>" + p.details + "</div>" : "") +
-        "<div class='rate'>₹" + Number(p.price_pack||0).toFixed(0) + " / pack" +
-          (p.price_box ? " · ₹" + Number(p.price_box).toFixed(0) + " / box" : "") + "</div>" +
-        "</div></div>";
-    }).join("");
+    renderShopGrid();
   });
+}
+
+function filterShop(){ renderShopGrid(); }
+
+function renderShopGrid(){
+  var box = document.getElementById("rGrid");
+  var q = (document.getElementById("rSearch") ? document.getElementById("rSearch").value : "").trim().toLowerCase();
+  var list = RPROD.filter(function(p){
+    if(!q) return true;
+    return (String(p.name||"").toLowerCase().indexOf(q) > -1) ||
+           (String(p.details||"").toLowerCase().indexOf(q) > -1) ||
+           (String(p.category||"").toLowerCase().indexOf(q) > -1);
+  });
+  if(!RPROD.length){ box.innerHTML = "<p class='muted' style='font-size:13px'>Abhi koi product nahi hai.</p>"; return; }
+  if(!list.length){ box.innerHTML = "<p class='muted' style='font-size:13px'>Koi product nahi mila — dusra naam try karein.</p>"; return; }
+  box.innerHTML = list.map(function(p){
+    var pics = (p.photos && p.photos.length) ? p.photos : (p.photo_url ? [p.photo_url] : []);
+    var main = pics.length ? pics[0] : "";
+    var vs = p.variants || [];
+    var priceLine = vs.length
+      ? "from ₹" + Math.min.apply(null, vs.map(function(v){ return Number(v.price)||0; })).toFixed(0)
+      : "₹" + Number(p.price_pack||0).toFixed(0);
+    return "<div class='pcard' onclick='openDetail(" + p.id + ")'>" +
+      (main ? "<div class='shot'><img src='" + main + "' alt=''></div>" : "") +
+      "<div class='body'>" +
+      "<div class='nm'>" + p.name + "</div>" +
+      (p.details ? "<div class='meta'>" + p.details + "</div>" : "") +
+      "<div class='rate'>" + priceLine + "</div>" +
+      "</div></div>";
+  }).join("");
 }
 
 function openDetail(pid){
@@ -637,20 +653,45 @@ function openDetail(pid){
   document.getElementById("dPhotos").innerHTML = html;
   document.getElementById("dName").textContent = DCUR.name || "";
   document.getElementById("dDetails").textContent = DCUR.details || "";
-  document.getElementById("dPack").textContent = (DCUR.pieces_per_outer || 12) + " pieces per pack" + (DCUR.stock ? " · " + DCUR.stock + " pack in stock" : "");
-  document.getElementById("dUnit").value = "pack";
+  document.getElementById("dPack").textContent = DCUR.stock ? (DCUR.stock + " in stock") : "";
   document.getElementById("dQty").value = 1;
+
+  var vs = DCUR.variants || [];
+  var box = document.getElementById("dSizes");
+  if(vs.length){
+    box.innerHTML = "<label data-i18n='sh.size'>Size / quantity</label><div class='chips'>" +
+      vs.map(function(v,i){
+        return "<button class='chip " + (i===0?"on":"") + "' id='sz" + i + "' onclick='pickSize(" + i + ")'>" + v.label + "</button>";
+      }).join("") + "</div>";
+    DSEL = 0;
+  } else {
+    box.innerHTML = "";
+    DSEL = -1;
+  }
   detailPrice();
   shopView("shopDetail");
 }
 
+var DSEL = -1;
+
+function pickSize(i){
+  DSEL = i;
+  var vs = DCUR.variants || [];
+  vs.forEach(function(v,k){
+    var el = document.getElementById("sz" + k);
+    if(el) el.classList.toggle("on", k === i);
+  });
+  detailPrice();
+}
+
 function detailPrice(){
   if(!DCUR) return;
-  var unit = document.getElementById("dUnit").value;
-  var price = unit === "box" ? (DCUR.price_box || DCUR.price_pack) : DCUR.price_pack;
-  var mrp = DCUR.mrp || 0;
+  var vs = DCUR.variants || [];
+  var price, mrp;
+  if(vs.length && DSEL >= 0){ price = vs[DSEL].price; mrp = vs[DSEL].mrp || 0; }
+  else { price = DCUR.price_pack; mrp = DCUR.mrp || 0; }
   document.getElementById("dPrice").textContent = "₹" + Number(price||0).toFixed(0);
-  if(mrp && mrp > price){
+  if(mrp && Number(mrp) > Number(price)){
     document.getElementById("dMrp").textContent = "₹" + Number(mrp).toFixed(0);
     document.getElementById("dOff").textContent = Math.round((mrp-price)/mrp*100) + "% off";
   } else {
@@ -667,11 +708,14 @@ function dQty(d){
 
 function detailAdd(buyNow){
   if(!DCUR) return;
-  var unit = document.getElementById("dUnit").value;
   var qty = Math.max(1, Number(document.getElementById("dQty").value||1));
-  var rate = unit === "box" ? (DCUR.price_box || DCUR.price_pack) : DCUR.price_pack;
+  var vs = DCUR.variants || [];
+  var rate, label;
+  if(vs.length && DSEL >= 0){ rate = vs[DSEL].price; label = vs[DSEL].label; }
+  else { rate = DCUR.price_pack; label = "1 pc"; }
   if(!rate){ alert("Is product ka rate nahi daala gaya."); return; }
-  RCART.push({ product_id:DCUR.id, product_name:DCUR.name, unit:unit, qty:qty, rate:Number(rate), amount:qty*Number(rate) });
+  RCART.push({ product_id:DCUR.id, product_name:DCUR.name + (label && label !== "1 pc" ? " (" + label + ")" : ""),
+               unit:"pc", qty:qty, rate:Number(rate), amount:qty*Number(rate) });
   renderRCart();
   if(buyNow) showCheckout(); else showCart();
 }
