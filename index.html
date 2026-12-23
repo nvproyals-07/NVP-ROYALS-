@@ -327,7 +327,7 @@
       <div class="card">
         <h2 data-i18n="sh.priceDetails">Price details</h2>
         <div class="prow"><span data-i18n="sh.itemsTotal">Items total</span><b id="cItems">₹0</b></div>
-        <div class="prow"><span data-i18n="sh.delivery">Delivery</span><b class="free" data-i18n="sh.free">FREE</b></div>
+        <div class="prow"><span data-i18n="sh.delivery">Delivery</span><b class="free" id="cDelivery" data-i18n="sh.free">FREE</b></div>
         <div class="prow total"><span data-i18n="sh.total">Total amount</span><b id="rTotal">₹0</b></div>
         <button class="btn" onclick="showCheckout()" data-i18n="sh.placeOrder">Place order</button>
         <p class="msg" id="rMsg"></p>
@@ -606,6 +606,27 @@ function loadRetail(){
 
 function filterShop(){ renderShopGrid(); }
 
+var SHOPCFG = { delivery_charge: 0, free_above: 0 };
+
+function loadShopCfg(){
+  if(!sb) return;
+  sb.from("shop_settings").select("*").eq("id",1).single().then(function(r){
+    if(r.data){
+      SHOPCFG.delivery_charge = Number(r.data.delivery_charge||0);
+      SHOPCFG.free_above = Number(r.data.free_above||0);
+      renderRCart();
+    }
+  });
+}
+
+function deliveryAmount(itemsTotal){
+  var ch = Number(SHOPCFG.delivery_charge||0);
+  var free = Number(SHOPCFG.free_above||0);
+  if(!ch) return 0;
+  if(free > 0 && itemsTotal >= free) return 0;
+  return ch;
+}
+
 function renderShopGrid(){
   var box = document.getElementById("rGrid");
   var q = (document.getElementById("rSearch") ? document.getElementById("rSearch").value : "").trim().toLowerCase();
@@ -740,8 +761,14 @@ function renderRCart(){
     }).join("");
   }
   var t = RCART.reduce(function(a,x){ return a + x.amount; }, 0);
-  var e1 = document.getElementById("rTotal"); if(e1) e1.textContent = "₹" + t.toFixed(0);
+  var d = deliveryAmount(t);
+  var e1 = document.getElementById("rTotal"); if(e1) e1.textContent = "₹" + (t + d).toFixed(0);
   var e2 = document.getElementById("cItems"); if(e2) e2.textContent = "₹" + t.toFixed(0);
+  var e3 = document.getElementById("cDelivery");
+  if(e3){
+    if(d > 0){ e3.textContent = "₹" + d.toFixed(0); e3.className = ""; }
+    else { e3.textContent = "FREE"; e3.className = "free"; }
+  }
 }
 
 function cartQty(i, d){
@@ -785,17 +812,21 @@ function placeRetail(){
   if(!city){ m.textContent = "City / District likhein."; return; }
   if(!st){ m.textContent = "State likhein."; return; }
 
-  var total = RCART.reduce(function(a,x){ return a + x.amount; }, 0);
+  var itemsTotal = RCART.reduce(function(a,x){ return a + x.amount; }, 0);
+  var del = deliveryAmount(itemsTotal);
+  var total = itemsTotal + del;
   var full = nm + "\n" + ad + ", " + loc + (lm ? ", near " + lm : "") + "\n" + city + ", " + st + " - " + pin +
              "\nMobile: " + ph + " (" + ADDR_TYPE + ")";
 
   m.className = "msg"; m.textContent = "Order bhej rahe hain…";
-  var row = { name:nm, phone:ph, address:full, items:RCART, total:total, status:"pending" };
+  var row = { name:nm, phone:ph, address:full, items:RCART, total:total, delivery_charge:del, status:"pending" };
   sb.from("retail_orders").insert([row]).then(function(r){
     if(r.error){ m.className="msg bad"; m.textContent = "Order nahi gaya: " + r.error.message; return; }
     var lines = RCART.map(function(x){ return "• " + x.product_name + " — " + x.qty + " " + x.unit + " × ₹" + x.rate + " = ₹" + x.amount; }).join("\n");
     notify("🛍 <b>New order (website)</b>\n" + nm + " · " + ph + "\n" + ad + ", " + loc + "\n" + city + ", " + st + " - " + pin +
-           "\nType: " + ADDR_TYPE + "\n\n" + lines + "\n\n<b>Total: ₹" + total.toFixed(0) + "</b>");
+           "\nType: " + ADDR_TYPE + "\n\n" + lines + "\nItems: ₹" + itemsTotal.toFixed(0) +
+           "\nDelivery: " + (del > 0 ? "₹" + del.toFixed(0) : "FREE") +
+           "\n<b>Total: ₹" + total.toFixed(0) + "</b>");
     RCART = []; renderRCart();
     ["r_name","r_phone","r_pin","r_loc","r_addr","r_city","r_state","r_land"].forEach(function(id){
       var el = document.getElementById(id); if(el) el.value = "";
@@ -963,7 +994,7 @@ function setLang(l){ lang = l; lsSet("nvp_lang", l); applyLang(); }
    ============================================================ */
 var PAGES = ["home","contact","about","products","dealer","login","portal","help"];
 function show(page, r){
-  if(page === "products"){ shopView("shopGridWrap"); setTimeout(loadRetail, 80); }
+  if(page === "products"){ shopView("shopGridWrap"); setTimeout(function(){ loadRetail(); loadShopCfg(); }, 80); }
   PAGES.forEach(function(p){
     var el = document.getElementById("p-" + p);
     if(el) el.classList.toggle("on", p === page);
