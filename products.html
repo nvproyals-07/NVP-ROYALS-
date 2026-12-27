@@ -111,7 +111,6 @@
   <button class="on" data-v="dash" onclick="go('dash')">Dashboard</button>
   <button data-v="items" onclick="go('items')">Items</button>
   <button data-v="bills" onclick="go('bills')">Bills</button>
-  <button data-v="exp" onclick="go('exp')">Expenses</button>
   <button data-v="orders" onclick="go('orders')">Orders</button>
   <button data-v="shop" onclick="go('shop')">Shop</button>
   <button data-v="cust" onclick="go('cust')">Customers</button>
@@ -138,8 +137,6 @@
         <div class="stat">
           <div class="s"><b id="dToday">₹0</b><span>Today's sales</span></div>
           <div class="s"><b id="dMonth">₹0</b><span>This month sales</span></div>
-          <div class="s"><b id="dExp">₹0</b><span>This month expenses</span></div>
-          <div class="s"><b id="dProfit">₹0</b><span>Profit (sales − expenses)</span></div>
           <div class="s"><b id="dStock">0</b><span>Items in stock (packs)</span></div>
           <div class="s"><b id="dLow">0</b><span>Low stock items</span></div>
         </div>
@@ -270,36 +267,26 @@
       </div>
     </div>
 
-    <!-- ================= EXPENSES ================= -->
-    <div class="view hidden" id="v-exp">
-      <div class="card">
-        <h1>Add Expense</h1>
-        <div class="row2">
-          <div><label>Date</label><input id="e_date" type="date"></div>
-          <div><label>Amount (₹) *</label><input id="e_amt" inputmode="decimal" placeholder="500"></div>
-        </div>
-        <label>Category</label>
-        <select id="e_cat">
-          <option>Petrol</option><option>Transport</option><option>Rent</option>
-          <option>Salary</option><option>Packing</option><option>Electricity</option>
-          <option>Tea / Food</option><option>Other</option>
-        </select>
-        <label>Note</label><input id="e_note" placeholder="Kis kaam ka kharcha">
-        <button class="btn" onclick="saveExp()">Save Expense</button>
-        <p class="msg" id="e_msg"></p>
-      </div>
-      <div class="card">
-        <h2>Expenses</h2>
-        <div id="expList"><div class="empty">Loading…</div></div>
-      </div>
-    </div>
-
     <!-- ================= ORDERS ================= -->
     <div class="view hidden" id="v-orders">
       <div class="card">
         <h1>Orders</h1>
-        <p style="color:var(--muted);font-size:12.5px;margin:0">Customer/distributor website se jo order bhejenge wo yahan aayenge. Approve karte hi bill ban jayega.</p>
-        <div id="orderList"><div class="empty">Loading…</div></div>
+        <div class="switch" style="margin-top:10px">
+          <button id="otabWhole" class="on" onclick="setOrderTab('wholesale')">Wholesale orders</button>
+          <button id="otabRetail" onclick="setOrderTab('retail')">Retail orders</button>
+        </div>
+      </div>
+      <div id="orderPaneWhole">
+        <div class="card">
+          <p style="color:var(--muted);font-size:12.5px;margin:0 0 8px">Customer aur distributor (login karke) ke order. Approve karte hi bill ban jayega.</p>
+          <div id="orderList"><div class="empty">Loading…</div></div>
+        </div>
+      </div>
+      <div id="orderPaneRetail" class="hidden">
+        <div class="card">
+          <p style="color:var(--muted);font-size:12.5px;margin:0 0 8px">Website ke Products page se aane wale order (bina login).</p>
+          <div id="retailList"><div class="empty">Loading…</div></div>
+        </div>
       </div>
     </div>
 
@@ -322,6 +309,11 @@
           <div><label>Stock</label><input id="s_stock" inputmode="numeric" placeholder="50"></div>
           <div><label>Pieces per pack</label><input id="s_ppo" inputmode="numeric" placeholder="12"></div>
         </div>
+        <label style="margin-top:12px">Sizes / quantity options</label>
+        <p style="color:var(--muted);font-size:11.5px;margin:0 0 6px">Jaise 100 g, 200 g, 500 g — har size ka apna price. Khaali chhod denge to sirf "Price per pack" chalega.</p>
+        <div id="varRows"></div>
+        <button class="btn line sm" onclick="addVarRow()" style="margin-top:6px">+ Add size</button>
+
         <label>Photos (10 tak)</label><input id="s_photo" type="file" accept="image/*" multiple>
         <label>Video (optional)</label><input id="s_video" type="file" accept="video/*">
         <p style="color:var(--muted);font-size:11.5px;margin:5px 0 0" id="s_note"></p>
@@ -329,6 +321,17 @@
         <button class="btn line sm hidden" id="shopCancelBtn" onclick="resetShop()" style="margin-top:7px">Cancel edit</button>
         <p class="msg" id="s_msg"></p>
       </div>
+      <div class="card">
+        <h2>Delivery charge</h2>
+        <p style="color:var(--muted);font-size:12.5px;margin:0 0 6px">Website ke order par lagne wala delivery charge. 0 likhne par free rahega.</p>
+        <div class="row2">
+          <div><label>Delivery charge (₹)</label><input id="d_charge" inputmode="decimal" placeholder="40"></div>
+          <div><label>Free above (₹)</label><input id="d_free" inputmode="decimal" placeholder="500"></div>
+        </div>
+        <button class="btn sm" onclick="saveDelivery()" style="margin-top:10px">Save delivery settings</button>
+        <p class="msg" id="d_msg"></p>
+      </div>
+
       <div class="card">
         <h2>Shop products</h2>
         <div id="shopList"><div class="empty">Loading…</div></div>
@@ -367,7 +370,7 @@
 var SUPABASE_URL="https://pybpdlubitlzlkmaohpw.supabase.co";
 var SUPABASE_KEY="sb_publishable_Cki1_BdfpPeoU2yBgr1zIw_Ra7BqCwX";
 var sb=null, me=null;
-var ITEMS=[], CUST=[], BILLS=[], EXP=[], EDIT=null, PTYPE="customer", ROWS=0, LAST=null;
+var ITEMS=[], CUST=[], BILLS=[], EDIT=null, PTYPE="customer", ROWS=0, LAST=null;
 
 function initSb(){ try{ if(!sb&&window.supabase) sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);}catch(e){sb=null;} return sb; }
 initSb();
@@ -408,7 +411,7 @@ function checkAdmin(){
 function logout(){ sb.auth.signOut().then(function(){ location.reload(); }); }
 
 function go(v){
-  ["dash","items","bills","exp","orders","shop","cust"].forEach(function(x){
+  ["dash","items","bills","orders","shop","cust"].forEach(function(x){
     $("v-"+x).classList.toggle("hidden", x!==v);
   });
   document.querySelectorAll("#nav button").forEach(function(b){
@@ -419,7 +422,8 @@ function go(v){
 
 /* ================= LOAD ================= */
 function loadAll(){
-  loadItems(); loadCust(); loadBills(); loadExp(); loadOrders(); loadRetailOrders(); loadShop();
+  loadItems(); loadCust(); loadBills(); loadOrders(); loadRetailOrders(); loadShop(); loadDelivery(); cleanupOld();
+  if(!$("varRows").children.length) addVarRow();
 }
 
 function loadItems(){
@@ -441,11 +445,6 @@ function loadBills(){
     BILLS=r.data||[]; renderBills(); renderDash();
   });
 }
-function loadExp(){
-  sb.from("expenses").select("*").order("id",{ascending:false}).limit(60).then(function(r){
-    EXP=r.data||[]; renderExp(); renderDash();
-  });
-}
 
 /* ================= DASHBOARD ================= */
 function renderDash(){
@@ -456,14 +455,10 @@ function renderDash(){
     if(b.bill_date===today) dToday+=Number(b.total||0);
     if(String(b.bill_date||"").slice(0,7)===ym) dMonth+=Number(b.total||0);
   });
-  var eMonth=EXP.filter(function(e){ return String(e.expense_date||"").slice(0,7)===ym; })
-                .reduce(function(a,e){ return a+Number(e.amount||0); },0);
   var stock=ITEMS.reduce(function(a,p){ return a+Number(p.stock_outer||0); },0);
   var low=ITEMS.filter(function(p){ return p.min_stock!==null && p.min_stock!==undefined && Number(p.stock_outer||0)<=Number(p.min_stock); });
   $("dToday").textContent=money(dToday);
   $("dMonth").textContent=money(dMonth);
-  $("dExp").textContent=money(eMonth);
-  $("dProfit").textContent=money(dMonth-eMonth);
   $("dStock").textContent=stock;
   $("dLow").textContent=low.length;
   $("lowList").innerHTML = low.length ? low.map(function(p){
@@ -944,38 +939,39 @@ function openBill(id){
   });
 }
 
-/* ================= EXPENSES ================= */
-function saveExp(){
-  var amt=($("e_amt").value||"").trim();
-  if(!amt || Number(amt)<=0){ say("e_msg","Amount daalein.","bad"); return; }
-  var row={expense_date:$("e_date").value||new Date().toISOString().slice(0,10),
-           category:$("e_cat").value, note:($("e_note").value||"").trim(), amount:Number(amt)};
-  say("e_msg","Saving…");
-  sb.from("expenses").insert([row]).then(function(r){
-    if(r.error){ say("e_msg","Could not save: "+r.error.message,"bad"); return; }
-    say("e_msg","Expense saved.","ok");
-    $("e_amt").value=""; $("e_note").value="";
-    loadExp();
-  });
-}
-function renderExp(){
-  var box=$("expList");
-  if(!EXP.length){ box.innerHTML="<div class='empty'>Abhi koi kharcha nahi.</div>"; return; }
-  box.innerHTML=EXP.map(function(e){
-    return "<div class='bill'><div class='nm'>"+money(e.amount)+" · "+esc(e.category||"")+"</div>"+
-      "<div class='meta'>"+(e.expense_date||"")+(e.note?" · "+esc(e.note):"")+"</div>"+
-      "<button class='btn sm line' style='margin-top:5px' onclick='delExp("+e.id+")'>Delete</button></div>";
-  }).join("");
-}
-function delExp(id){
-  if(!confirm("Delete this expense?")) return;
-  sb.from("expenses").delete().eq("id",id).then(function(r){
-    if(r.error){ alert(r.error.message); return; } loadExp();
-  });
+/* ================= 30 DIN SE PURANE ORDER/BILL DELETE ================= */
+function cleanupOld(){
+  try{
+    var cut = new Date(Date.now() - 30*24*60*60*1000).toISOString();
+    sb.from("bill_items").delete().lt("created_at", cut).then(function(){});
+    sb.from("bills").delete().lt("created_at", cut).then(function(){});
+    sb.from("order_items").delete().lt("created_at", cut).then(function(){});
+    sb.from("orders").delete().lt("created_at", cut).then(function(){});
+    sb.from("retail_orders").delete().lt("created_at", cut).then(function(){});
+  } catch(e){}
 }
 
 /* ================= SHOP PRODUCTS ================= */
 var SHOP = [], SEDIT = null;
+
+function loadDelivery(){
+  sb.from("shop_settings").select("*").eq("id",1).single().then(function(r){
+    if(r.data){
+      $("d_charge").value = r.data.delivery_charge || "";
+      $("d_free").value = r.data.free_above || "";
+    }
+  });
+}
+
+function saveDelivery(){
+  var ch = ($("d_charge").value||"").trim() || 0;
+  var fr = ($("d_free").value||"").trim() || 0;
+  say("d_msg","Saving…");
+  sb.from("shop_settings").upsert({ id:1, delivery_charge:Number(ch), free_above:Number(fr) }).then(function(r){
+    if(r.error){ say("d_msg","Could not save: " + r.error.message,"bad"); return; }
+    say("d_msg","Delivery settings saved.","ok");
+  });
+}
 
 function loadShop(){
   sb.from("shop_products").select("*").order("sort_order").then(function(r){
@@ -991,7 +987,9 @@ function renderShop(){
     return "<div class='prod'>" +
       (pics.length ? "<img src='" + pics[0] + "' alt=''>" : "<div style='width:52px;height:52px;border-radius:9px;background:#0C2551'></div>") +
       "<div style='flex:1;min-width:0'><div class='nm'>" + esc(p.name) + "</div>" +
-      "<div class='meta'>pack " + money(p.price_pack) + (p.price_box ? " · box " + money(p.price_box) : "") +
+      "<div class='meta'>" + ((p.variants && p.variants.length)
+        ? p.variants.map(function(v){ return v.label + " " + money(v.price); }).join(" · ")
+        : "pack " + money(p.price_pack)) +
         (p.stock ? " · stock " + p.stock : "") + (pics.length > 1 ? " · " + pics.length + " photos" : "") +
         (p.video_url ? " · video" : "") + "</div>" +
       "<div class='acts'><button class='btn sm line' onclick='editShop(" + p.id + ")'>Edit</button>" +
@@ -999,17 +997,46 @@ function renderShop(){
   }).join("");
 }
 
+var VCOUNT = 0;
+function addVarRow(label, price, mrp){
+  VCOUNT++;
+  var id = "v" + VCOUNT;
+  var div = document.createElement("div");
+  div.className = "row2"; div.id = id;
+  div.style.marginBottom = "6px";
+  div.innerHTML =
+    "<div style='flex:1.2'><input id='" + id + "_l' placeholder='200 g' value='" + (label||"") + "'></div>" +
+    "<div style='flex:1'><input id='" + id + "_p' inputmode='decimal' placeholder='Price ₹' value='" + (price||"") + "'></div>" +
+    "<div style='flex:1'><input id='" + id + "_m' inputmode='decimal' placeholder='MRP ₹' value='" + (mrp||"") + "'></div>" +
+    "<button class='btn sm line' onclick=\"document.getElementById('" + id + "').remove()\">✕</button>";
+  $("varRows").appendChild(div);
+}
+
+function collectVars(){
+  var out = [];
+  document.querySelectorAll("#varRows .row2").forEach(function(row){
+    var id = row.id;
+    var l = ($(id+"_l").value||"").trim();
+    var p = ($(id+"_p").value||"").trim();
+    var m = ($(id+"_m").value||"").trim();
+    if(l && p) out.push({ label:l, price:Number(p), mrp:m?Number(m):null });
+  });
+  return out;
+}
+
 function saveShop(){
   var name = ($("s_name").value||"").trim();
   var pp = ($("s_pp").value||"").trim();
   if(!name || !pp){ say("s_msg","Naam aur price per pack zaroori hai.","bad"); return; }
 
+  var vars = collectVars();
   var row = {
     name:name,
     details:($("s_det").value||"").trim(),
+    variants: vars.length ? vars : null,
     category:($("s_cat").value||"").trim(),
     mrp:($("s_mrp").value||"").trim()||null,
-    price_pack:pp,
+    price_pack: vars.length ? vars[0].price : pp,
     price_box:($("s_pb").value||"").trim()||null,
     stock:($("s_stock").value||"").trim()||null,
     pieces_per_outer:($("s_ppo").value||"").trim()||12,
@@ -1054,6 +1081,7 @@ function resetShop(){
   SEDIT = null;
   ["s_name","s_det","s_cat","s_mrp","s_pp","s_pb","s_stock","s_ppo"].forEach(function(id){ $(id).value=""; });
   $("s_photo").value=""; $("s_video").value=""; $("s_note").textContent="";
+  $("varRows").innerHTML=""; VCOUNT=0; addVarRow();
   $("shopFormTitle").textContent="Add shop product"; $("shopSaveBtn").textContent="Save shop product";
   $("shopCancelBtn").classList.add("hidden");
 }
@@ -1067,6 +1095,10 @@ function editShop(id){
   $("s_pb").value=(p.price_box===null||p.price_box===undefined)?"":p.price_box;
   $("s_stock").value=(p.stock===null||p.stock===undefined)?"":p.stock;
   $("s_ppo").value=p.pieces_per_outer||12;
+  $("varRows").innerHTML=""; VCOUNT=0;
+  var vs = p.variants || [];
+  if(vs.length) vs.forEach(function(v){ addVarRow(v.label, v.price, v.mrp); });
+  else addVarRow();
   var pics=(p.photos&&p.photos.length)?p.photos.length:(p.photo_url?1:0);
   $("s_note").textContent = (pics?pics+" photo lagi hain":"") + (p.video_url?" · video lagi hai":"") + ((pics||p.video_url)?" — naya chunne par purana hat jayega":"");
   $("shopFormTitle").textContent="Edit shop product"; $("shopSaveBtn").textContent="Update shop product";
@@ -1082,6 +1114,15 @@ function delShop(id){
 
 /* ================= ORDERS ================= */
 var ORDERS=[], ORD_ITEMS={};
+var OTAB = "wholesale";
+function setOrderTab(t){
+  OTAB = t;
+  $("otabWhole").classList.toggle("on", t==="wholesale");
+  $("otabRetail").classList.toggle("on", t==="retail");
+  $("orderPaneWhole").classList.toggle("hidden", t!=="wholesale");
+  $("orderPaneRetail").classList.toggle("hidden", t!=="retail");
+}
+
 function loadOrders(){
   sb.from("orders").select("*").order("id",{ascending:false}).limit(60).then(function(r){
     ORDERS=r.data||[];
@@ -1101,8 +1142,10 @@ function loadRetailOrders(){
 }
 
 function renderRetailOrders(){
-  if(!RETAIL.length) return "";
-  return "<h2 style='margin-top:18px'>Retail orders (walk-in)</h2>" + RETAIL.map(function(o){
+  var box = $("retailList");
+  if(!box) return "";
+  if(!RETAIL.length){ box.innerHTML = "<div class='empty'>Abhi koi retail order nahi aaya.</div>"; return ""; }
+  box.innerHTML = RETAIL.map(function(o){
     var its = o.items || [];
     var lines = its.map(function(x){
       return "<div class='meta'>"+esc(x.product_name)+" — "+x.qty+" "+x.unit+" × "+money(x.rate)+" = "+money(x.amount)+"</div>";
@@ -1114,9 +1157,10 @@ function renderRetailOrders(){
           : "<span class='meta'>Rejected</span>");
     return "<div class='bill'><div class='nm'>"+esc(o.name)+" · "+money(o.total)+"</div>"+
       "<div class='meta'>"+new Date(o.created_at).toLocaleDateString()+" · "+esc(o.phone||"")+" · "+(o.status||"")+"</div>"+
-      (o.address?"<div class='meta'>"+esc(o.address)+"</div>":"")+
+      (o.address?"<div class='meta' style='white-space:pre-line'>"+esc(o.address)+"</div>":"")+
       lines + "<div style='margin-top:5px'>"+act+"</div></div>";
   }).join("");
+  return "";
 }
 
 function approveRetail(id){
@@ -1164,9 +1208,8 @@ function approveRetail(id){
 
 function renderOrders(){
   var box=$("orderList");
-  var retailHtml = renderRetailOrders();
   if(!ORDERS.length){
-    box.innerHTML = "<div class='empty'>Abhi koi website order nahi aaya.</div>" + retailHtml;
+    box.innerHTML = "<div class='empty'>Abhi koi wholesale order nahi aaya.</div>";
     return;
   }
   box.innerHTML=ORDERS.map(function(o){
@@ -1183,7 +1226,7 @@ function renderOrders(){
     return "<div class='bill'><div class='nm'>"+esc(o.customer_name||"")+" · "+money(o.total)+"</div>"+
       "<div class='meta'>"+new Date(o.created_at).toLocaleDateString()+" · "+(o.status||"")+" · "+esc(o.customer_phone||"")+"</div>"+
       lines + "<div style='margin-top:5px'>"+act+"</div></div>";
-  }).join("") + retailHtml;
+  }).join("");
 }
 
 function approveOrder(id){
