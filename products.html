@@ -422,7 +422,8 @@ function go(v){
 
 /* ================= LOAD ================= */
 function loadAll(){
-  loadItems(); loadCust(); loadBills(); loadOrders(); loadRetailOrders(); loadShop(); loadDelivery(); cleanupOld();
+  loadItems(); loadCust(); loadBills(); loadOrders(); loadRetailOrders(); loadShop(); loadDelivery();
+  setTimeout(cleanupOld, 2500);
   if(!$("varRows").children.length) addVarRow();
 }
 
@@ -1137,7 +1138,7 @@ function loadOrders(){
 var RETAIL=[];
 function loadRetailOrders(){
   sb.from("retail_orders").select("*").order("id",{ascending:false}).limit(60).then(function(r){
-    RETAIL=r.data||[]; renderOrders();
+    RETAIL=r.data||[]; renderRetailOrders();
   });
 }
 
