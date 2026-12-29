@@ -292,6 +292,16 @@
       <div class="eyebrow" data-i18n="pr.eyebrow">Our Products</div>
       <h1 data-i18n="pr.title">Products</h1>
       <p class="muted" data-i18n="pr.sub">Choose a product, add it to the cart, and place your order with your name and address. No login needed.</p>
+      <div class="card" style="margin-bottom:12px">
+        <h2 data-i18n="sh.myOrders">My orders</h2>
+        <p class="muted" style="font-size:12.5px;margin:0 0 8px" data-i18n="sh.myOrdersHint">Apna mobile number daalein — aapke order aur unka status dikh jayega.</p>
+        <div class="row2" style="display:flex;gap:9px">
+          <div style="flex:1"><input id="myPhone" inputmode="numeric" maxlength="10" placeholder="10 digit mobile number"></div>
+          <div><button class="btn sm" onclick="myOrders()" data-i18n="sh.checkOrders">Check</button></div>
+        </div>
+        <div id="myOrdersBox" style="margin-top:10px"></div>
+      </div>
+
       <input id="rSearch" placeholder="Search products…" oninput="filterShop()" style="margin-bottom:12px">
       <div id="rGrid"><p class="muted" style="font-size:13px">Loading…</p></div>
     </div>
@@ -606,6 +616,31 @@ function loadRetail(){
 
 function filterShop(){ renderShopGrid(); }
 
+function myOrders(){
+  var box = document.getElementById("myOrdersBox");
+  var ph = (document.getElementById("myPhone").value||"").replace(/\D/g,"");
+  if(ph.length !== 10){ box.innerHTML = "<p class='muted' style='font-size:13px;margin:0'>10 ank ka mobile number daalein.</p>"; return; }
+  box.innerHTML = "<p class='muted' style='font-size:13px;margin:0'>Loading…</p>";
+  sb.rpc("get_retail_orders", { p_phone: ph }).then(function(r){
+    if(r.error){ box.innerHTML = "<p class='muted' style='font-size:13px;margin:0'>Orders load nahi hue. Internet check karein.</p>"; return; }
+    var list = r.data || [];
+    if(!list.length){ box.innerHTML = "<p class='muted' style='font-size:13px;margin:0'>Is number par koi order nahi mila.</p>"; return; }
+    box.innerHTML = list.map(function(o){
+      var st = o.status || "pending";
+      var line;
+      if(st === "approved") line = o.delivery_days ? ("Accept — " + o.delivery_days + " din me pahunch jayega") : "Accept ho gaya";
+      else if(st === "rejected") line = "Reject ho gaya";
+      else line = "Order mila — confirm hone wala hai";
+      var its = (o.items || []).map(function(x){
+        return "<div class='om'>" + x.product_name + " — " + x.qty + " × ₹" + x.rate + "</div>";
+      }).join("");
+      return "<div class='ord'><div class='on'>₹" + Number(o.total||0).toFixed(0) +
+        "<span class='badge " + st + "'>" + st + "</span></div>" +
+        "<div class='om'>" + new Date(o.created_at).toLocaleDateString() + " · " + line + "</div>" + its + "</div>";
+    }).join("");
+  });
+}
+
 var SHOPCFG = { delivery_charge: 0, free_above: 0 };
 
 function loadShopCfg(){
@@ -868,7 +903,7 @@ var I18N = {
   "sh.cartTitle":"My cart","sh.priceDetails":"Price details","sh.itemsTotal":"Items total","sh.delivery":"Delivery","sh.free":"FREE","sh.total":"Total amount","sh.placeOrder":"Place order",
   "sh.deliverTo":"Delivery address","sh.name":"Full name *","sh.mobile":"Mobile number *","sh.pin":"Pincode *","sh.locality":"Locality *","sh.address":"Address (area and street) *",
   "sh.city":"City / District *","sh.state":"State *","sh.landmark":"Landmark (optional)","sh.type":"Address type","sh.home":"Home","sh.work":"Work",
-  "sh.saveDeliver":"Save and place order","sh.doneTitle":"Order placed","sh.doneText":"NVP ROYALS will call you and tell you the delivery date.","sh.more":"Shop more",
+  "sh.saveDeliver":"Save and place order","sh.doneTitle":"Order placed","sh.doneText":"NVP ROYALS will call you and tell you the delivery date.","sh.more":"Shop more","sh.myOrders":"My orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check",
   "pr.eyebrow":"Our Products","pr.title":"Products","pr.sub":"Choose a product, add it to the cart, and place your order with your name and address. No login needed.",
   "dl.eyebrow":"Dealership","dl.title":"Become a Distributor",
   "dl.sub":"Fill this form. We will check your area — if no distributor is there, we will approve you and message you on WhatsApp.",
@@ -912,7 +947,7 @@ var I18N = {
   "sh.cartTitle":"मेरी टोकरी","sh.priceDetails":"कीमत का ब्यौरा","sh.itemsTotal":"सामान का कुल","sh.delivery":"डिलीवरी","sh.free":"मुफ़्त","sh.total":"कुल राशि","sh.placeOrder":"ऑर्डर करें",
   "sh.deliverTo":"डिलीवरी का पता","sh.name":"पूरा नाम *","sh.mobile":"मोबाइल नंबर *","sh.pin":"पिनकोड *","sh.locality":"इलाका *","sh.address":"पता (एरिया और स्ट्रीट) *",
   "sh.city":"शहर / ज़िला *","sh.state":"राज्य *","sh.landmark":"लैंडमार्क (वैकल्पिक)","sh.type":"पते का प्रकार","sh.home":"घर","sh.work":"काम",
-  "sh.saveDeliver":"सेव करें और ऑर्डर करें","sh.doneTitle":"ऑर्डर हो गया","sh.doneText":"NVP ROYALS आपको कॉल करके डिलीवरी की तारीख बताएगा।","sh.more":"और खरीदें",
+  "sh.saveDeliver":"सेव करें और ऑर्डर करें","sh.doneTitle":"ऑर्डर हो गया","sh.doneText":"NVP ROYALS आपको कॉल करके डिलीवरी की तारीख बताएगा।","sh.more":"और खरीदें","sh.myOrders":"मेरे ऑर्डर","sh.myOrdersHint":"अपना मोबाइल नंबर डालें — आपके ऑर्डर और उनका स्टेटस दिख जाएगा।","sh.checkOrders":"देखें",
   "pr.eyebrow":"हमारे उत्पाद","pr.title":"उत्पाद","pr.sub":"उत्पाद चुनें, टोकरी में डालें और अपना नाम-पता देकर ऑर्डर करें। लॉगिन की ज़रूरत नहीं।",
   "dl.eyebrow":"डीलरशिप","dl.title":"डिस्ट्रीब्यूटर बनें",
   "dl.sub":"यह फ़ॉर्म भरें। हम आपका इलाका देखेंगे — अगर वहाँ कोई डिस्ट्रीब्यूटर नहीं है, तो हम आपको मंज़ूरी देंगे और WhatsApp पर मैसेज करेंगे।",
@@ -957,7 +992,7 @@ var I18N = {
   "sh.cartTitle":"Meri tokri","sh.priceDetails":"Price ka byora","sh.itemsTotal":"Items total","sh.delivery":"Delivery","sh.free":"FREE","sh.total":"Total amount","sh.placeOrder":"Order karein",
   "sh.deliverTo":"Delivery ka pata","sh.name":"Poora naam *","sh.mobile":"Mobile number *","sh.pin":"Pincode *","sh.locality":"Ilaaka *","sh.address":"Pata (area aur street) *",
   "sh.city":"Shehar / zila *","sh.state":"Rajya *","sh.landmark":"Landmark (optional)","sh.type":"Pate ka type","sh.home":"Ghar","sh.work":"Kaam",
-  "sh.saveDeliver":"Save karein aur order karein","sh.doneTitle":"Order ho gaya","sh.doneText":"NVP ROYALS aapko call karke delivery ki tareekh batayega.","sh.more":"Aur khareedein",
+  "sh.saveDeliver":"Save karein aur order karein","sh.doneTitle":"Order ho gaya","sh.doneText":"NVP ROYALS aapko call karke delivery ki tareekh batayega.","sh.more":"Aur khareedein","sh.myOrders":"Mere orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check",
   "pr.eyebrow":"Hamare Products","pr.title":"Products","pr.sub":"Product chunein, cart mein daalein aur naam-pata dekar order karein. Login ki zaroorat nahi.",
   "dl.eyebrow":"Dealership","dl.title":"Distributor Banein",
   "dl.sub":"Ye form bharein. Hum aapka ilaaka dekhenge — agar wahan koi distributor nahi hai, to hum aapko approval denge aur WhatsApp par message karenge.",
