@@ -413,7 +413,6 @@ function checkAdmin(){
     $("loginBox").classList.add("hidden"); $("panel").classList.remove("hidden"); $("nav").classList.remove("hidden");
     $("who").innerHTML=(r.data.full_name||me.email)+"<br><a href='#' onclick='logout();return false;' style='color:var(--gold)'>Sign out</a>";
     $("bdate").value=new Date().toISOString().slice(0,10);
-    $("e_date").value=new Date().toISOString().slice(0,10);
     loadAll();
   });
 }
