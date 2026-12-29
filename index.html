@@ -292,6 +292,29 @@
       <div class="eyebrow" data-i18n="pr.eyebrow">Our Products</div>
       <h1 data-i18n="pr.title">Products</h1>
       <p class="muted" data-i18n="pr.sub">Choose a product, add it to the cart, and place your order with your name and address. No login needed.</p>
+      <div class="card" style="margin-bottom:12px" id="acctCard">
+        <div id="acctGuest">
+          <h2 data-i18n="ac.loginTitle">Login / New account</h2>
+          <p class="muted" style="font-size:12.5px;margin:0 0 8px" data-i18n="ac.loginHint">Ek baar login karein — phir address aur order apne aap yaad rahenge.</p>
+          <label data-i18n="ac.mobile">Mobile number</label>
+          <input id="ac_phone" inputmode="numeric" maxlength="10" placeholder="10 digit mobile">
+          <label data-i18n="ac.password">Password</label>
+          <input id="ac_pass" type="password" placeholder="Password (4+ akshar)">
+          <label data-i18n="ac.name">Your name (new account)</label>
+          <input id="ac_name" placeholder="Ramesh Patel">
+          <div class="acts2">
+            <button class="btn" onclick="acctLogin()" data-i18n="ac.login">Login</button>
+            <button class="btn line" onclick="acctSignup()" data-i18n="ac.signup">New account</button>
+          </div>
+          <p class="msg" id="ac_msg"></p>
+        </div>
+        <div id="acctLogged" class="hidden">
+          <h2 data-i18n="ac.hello">Welcome</h2>
+          <p style="margin:0 0 8px;font-size:15px"><b id="ac_who"></b></p>
+          <button class="btn line sm" onclick="acctLogout()" data-i18n="ac.logout">Sign out</button>
+        </div>
+      </div>
+
       <div class="card" style="margin-bottom:12px">
         <h2 data-i18n="sh.myOrders">My orders</h2>
         <p class="muted" style="font-size:12.5px;margin:0 0 8px" data-i18n="sh.myOrdersHint">Apna mobile number daalein — aapke order aur unka status dikh jayega.</p>
@@ -889,6 +912,77 @@ function placeRetail(){
   });
 }
 
+/* ================= RETAIL ACCOUNT (login / signup) ================= */
+var AC_ME = null;
+
+function acctMsg(t, k){ var m = document.getElementById("ac_msg"); if(m){ m.className = "msg" + (k?" "+k:""); m.textContent = t || ""; } }
+
+function acctUI(){
+  var g = document.getElementById("acctGuest"), l = document.getElementById("acctLogged");
+  if(!g || !l) return;
+  if(AC_ME){ g.classList.add("hidden"); l.classList.remove("hidden"); document.getElementById("ac_who").textContent = AC_ME.name + " · " + AC_ME.phone; }
+  else { g.classList.remove("hidden"); l.classList.add("hidden"); }
+}
+
+function acctRefresh(){
+  if(!sb) return;
+  sb.auth.getSession().then(function(r){
+    if(!r.data || !r.data.session){ AC_ME = null; acctUI(); return; }
+    var u = r.data.session.user;
+    sb.from("profiles").select("full_name,phone,address_line,village,district,pin,state,role").eq("id", u.id).single().then(function(pr){
+      if(!pr.data){ AC_ME = null; acctUI(); return; }
+      AC_ME = { id:u.id, name:pr.data.full_name || "", phone:pr.data.phone || "", role:pr.data.role || "" };
+      acctUI();
+      // address yaad rakho
+      saveAddr({ name:pr.data.full_name || "", phone:pr.data.phone || "", pin:pr.data.pin || "",
+                 loc:pr.data.village || "", addr:pr.data.address_line || "", city:pr.data.district || "",
+                 state:pr.data.state || "", land:"", type:"Home" });
+      var ph = document.getElementById("myPhone");
+      if(ph && AC_ME.phone){ ph.value = AC_ME.phone; myOrders(); }
+    });
+  });
+}
+
+function acctLogin(){
+  var ph = (document.getElementById("ac_phone").value||"").replace(/\D/g,"");
+  var pw = (document.getElementById("ac_pass").value||"").trim();
+  if(ph.length !== 10 || !pw){ acctMsg("10 ank ka mobile aur password daalein.","bad"); return; }
+  if(!sb){ acctMsg("Internet check karein.","bad"); return; }
+  acctMsg("Login ho raha hai…");
+  sb.auth.signInWithPassword({ email: ph + "@nvproyals.in", password: pw }).then(function(r){
+    if(r.error){ acctMsg("Mobile ya password galat hai.","bad"); return; }
+    acctMsg("");
+    acctRefresh();
+  });
+}
+
+function acctSignup(){
+  var nm = (document.getElementById("ac_name").value||"").trim();
+  var ph = (document.getElementById("ac_phone").value||"").replace(/\D/g,"");
+  var pw = (document.getElementById("ac_pass").value||"").trim();
+  if(!nm || ph.length !== 10 || pw.length < 4){ acctMsg("Naam, 10 ank ka mobile aur 4+ akshar ka password daalein.","bad"); return; }
+  if(!sb){ acctMsg("Internet check karein.","bad"); return; }
+  acctMsg("Account ban raha hai…");
+  sb.functions.invoke("retail-signup", { body: { name: nm, phone: ph, password: pw } }).then(function(r){
+    if(r.error || (r.data && r.data.error)){
+      acctMsg("Account nahi bana: " + ((r.data && r.data.error) || (r.error && r.error.message) || ""), "bad");
+      return;
+    }
+    sb.auth.signInWithPassword({ email: ph + "@nvproyals.in", password: pw }).then(function(){
+      acctMsg("Account ban gaya — aap login ho gaye.","ok");
+      acctRefresh();
+    });
+  });
+}
+
+function acctLogout(){
+  if(!sb) return;
+  sb.auth.signOut().then(function(){
+    AC_ME = null; acctUI(); acctMsg("");
+    try{ localStorage.removeItem(ADDR_KEY); }catch(e){}
+  });
+}
+
 /* ============================================================
    TEXT IN 3 LANGUAGES
    ============================================================ */
@@ -922,7 +1016,7 @@ var I18N = {
   "sh.cartTitle":"My cart","sh.priceDetails":"Price details","sh.itemsTotal":"Items total","sh.delivery":"Delivery","sh.free":"FREE","sh.total":"Total amount","sh.placeOrder":"Place order",
   "sh.deliverTo":"Delivery address","sh.name":"Full name *","sh.mobile":"Mobile number *","sh.pin":"Pincode *","sh.locality":"Locality *","sh.address":"Address (area and street) *",
   "sh.city":"City / District *","sh.state":"State *","sh.landmark":"Landmark (optional)","sh.type":"Address type","sh.home":"Home","sh.work":"Work",
-  "sh.saveDeliver":"Save and place order","sh.addrSaved":"Aapka pichhla address apne aap bhar jata hai — zarurat ho to badal dein.","sh.doneTitle":"Order placed","sh.doneText":"NVP ROYALS will call you and tell you the delivery date.","sh.more":"Shop more","sh.myOrders":"My orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check",
+  "sh.saveDeliver":"Save and place order","sh.addrSaved":"Aapka pichhla address apne aap bhar jata hai — zarurat ho to badal dein.","sh.doneTitle":"Order placed","sh.doneText":"NVP ROYALS will call you and tell you the delivery date.","sh.more":"Shop more","sh.myOrders":"My orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check","ac.loginTitle":"Login / New account","ac.loginHint":"Ek baar login karein — phir address aur order apne aap yaad rahenge.","ac.mobile":"Mobile number","ac.password":"Password","ac.name":"Your name (new account)","ac.login":"Login","ac.signup":"New account","ac.hello":"Welcome","ac.logout":"Sign out",
   "pr.eyebrow":"Our Products","pr.title":"Products","pr.sub":"Choose a product, add it to the cart, and place your order with your name and address. No login needed.",
   "dl.eyebrow":"Dealership","dl.title":"Become a Distributor",
   "dl.sub":"Fill this form. We will check your area — if no distributor is there, we will approve you and message you on WhatsApp.",
@@ -966,7 +1060,7 @@ var I18N = {
   "sh.cartTitle":"मेरी टोकरी","sh.priceDetails":"कीमत का ब्यौरा","sh.itemsTotal":"सामान का कुल","sh.delivery":"डिलीवरी","sh.free":"मुफ़्त","sh.total":"कुल राशि","sh.placeOrder":"ऑर्डर करें",
   "sh.deliverTo":"डिलीवरी का पता","sh.name":"पूरा नाम *","sh.mobile":"मोबाइल नंबर *","sh.pin":"पिनकोड *","sh.locality":"इलाका *","sh.address":"पता (एरिया और स्ट्रीट) *",
   "sh.city":"शहर / ज़िला *","sh.state":"राज्य *","sh.landmark":"लैंडमार्क (वैकल्पिक)","sh.type":"पते का प्रकार","sh.home":"घर","sh.work":"काम",
-  "sh.saveDeliver":"सेव करें और ऑर्डर करें","sh.addrSaved":"आपका पिछला पता अपने आप भर जाता है — ज़रूरत हो तो बदल दें।","sh.doneTitle":"ऑर्डर हो गया","sh.doneText":"NVP ROYALS आपको कॉल करके डिलीवरी की तारीख बताएगा।","sh.more":"और खरीदें","sh.myOrders":"मेरे ऑर्डर","sh.myOrdersHint":"अपना मोबाइल नंबर डालें — आपके ऑर्डर और उनका स्टेटस दिख जाएगा।","sh.checkOrders":"देखें",
+  "sh.saveDeliver":"सेव करें और ऑर्डर करें","sh.addrSaved":"आपका पिछला पता अपने आप भर जाता है — ज़रूरत हो तो बदल दें।","sh.doneTitle":"ऑर्डर हो गया","sh.doneText":"NVP ROYALS आपको कॉल करके डिलीवरी की तारीख बताएगा।","sh.more":"और खरीदें","sh.myOrders":"मेरे ऑर्डर","sh.myOrdersHint":"अपना मोबाइल नंबर डालें — आपके ऑर्डर और उनका स्टेटस दिख जाएगा।","sh.checkOrders":"देखें","ac.loginTitle":"लॉगिन / नया अकाउंट","ac.loginHint":"एक बार लॉगिन करें — फिर पता और ऑर्डर अपने आप याद रहेंगे।","ac.mobile":"मोबाइल नंबर","ac.password":"पासवर्ड","ac.name":"आपका नाम (नया अकाउंट)","ac.login":"लॉगिन","ac.signup":"नया अकाउंट","ac.hello":"नमस्ते","ac.logout":"साइन आउट",
   "pr.eyebrow":"हमारे उत्पाद","pr.title":"उत्पाद","pr.sub":"उत्पाद चुनें, टोकरी में डालें और अपना नाम-पता देकर ऑर्डर करें। लॉगिन की ज़रूरत नहीं।",
   "dl.eyebrow":"डीलरशिप","dl.title":"डिस्ट्रीब्यूटर बनें",
   "dl.sub":"यह फ़ॉर्म भरें। हम आपका इलाका देखेंगे — अगर वहाँ कोई डिस्ट्रीब्यूटर नहीं है, तो हम आपको मंज़ूरी देंगे और WhatsApp पर मैसेज करेंगे।",
@@ -1011,7 +1105,7 @@ var I18N = {
   "sh.cartTitle":"Meri tokri","sh.priceDetails":"Price ka byora","sh.itemsTotal":"Items total","sh.delivery":"Delivery","sh.free":"FREE","sh.total":"Total amount","sh.placeOrder":"Order karein",
   "sh.deliverTo":"Delivery ka pata","sh.name":"Poora naam *","sh.mobile":"Mobile number *","sh.pin":"Pincode *","sh.locality":"Ilaaka *","sh.address":"Pata (area aur street) *",
   "sh.city":"Shehar / zila *","sh.state":"Rajya *","sh.landmark":"Landmark (optional)","sh.type":"Pate ka type","sh.home":"Ghar","sh.work":"Kaam",
-  "sh.saveDeliver":"Save karein aur order karein","sh.addrSaved":"Aapka pichhla address apne aap bhar jata hai — zarurat ho to badal dein.","sh.doneTitle":"Order ho gaya","sh.doneText":"NVP ROYALS aapko call karke delivery ki tareekh batayega.","sh.more":"Aur khareedein","sh.myOrders":"Mere orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check",
+  "sh.saveDeliver":"Save karein aur order karein","sh.addrSaved":"Aapka pichhla address apne aap bhar jata hai — zarurat ho to badal dein.","sh.doneTitle":"Order ho gaya","sh.doneText":"NVP ROYALS aapko call karke delivery ki tareekh batayega.","sh.more":"Aur khareedein","sh.myOrders":"Mere orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check","ac.loginTitle":"Login / New account","ac.loginHint":"Ek baar login karein — phir address aur order apne aap yaad rahenge.","ac.mobile":"Mobile number","ac.password":"Password","ac.name":"Your name (new account)","ac.login":"Login","ac.signup":"New account","ac.hello":"Welcome","ac.logout":"Sign out",
   "pr.eyebrow":"Hamare Products","pr.title":"Products","pr.sub":"Product chunein, cart mein daalein aur naam-pata dekar order karein. Login ki zaroorat nahi.",
   "dl.eyebrow":"Dealership","dl.title":"Distributor Banein",
   "dl.sub":"Ye form bharein. Hum aapka ilaaka dekhenge — agar wahan koi distributor nahi hai, to hum aapko approval denge aur WhatsApp par message karenge.",
@@ -1049,7 +1143,7 @@ function setLang(l){ lang = l; lsSet("nvp_lang", l); applyLang(); }
 var PAGES = ["home","contact","about","products","dealer","login","portal","help"];
 function show(page, r){
   if(page === "products"){ shopView("shopGridWrap"); setTimeout(function(){
-    loadRetail(); loadShopCfg();
+    loadRetail(); loadShopCfg(); acctRefresh();
     var a = loadAddr();
     if(a && a.phone){
       var ph = document.getElementById("myPhone");
