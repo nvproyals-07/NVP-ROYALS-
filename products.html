@@ -116,6 +116,7 @@
   <button data-v="cust" onclick="go('cust')">Customers</button>
 </nav>
 
+<div id="nvpErr" style="display:none;background:#7f1d1d;color:#fff;font-size:12.5px;padding:10px 14px;text-align:center"></div>
 <div class="wrap">
 
   <div id="loginBox">
@@ -364,6 +365,14 @@
   </div>
 </div>
 
+<script>
+window.addEventListener("error", function(e){
+  var b = document.getElementById("nvpErr");
+  if(!b) return;
+  b.style.display = "block";
+  b.textContent = "Error: " + (e.message || "unknown") + " — screenshot bhej dein.";
+});
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script>
