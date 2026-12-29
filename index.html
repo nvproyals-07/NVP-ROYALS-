@@ -994,7 +994,14 @@ function acctSignup(){
   acctMsg("Account ban raha hai…");
   sb.functions.invoke("retail-signup", { body: { name: nm, phone: ph, password: pw, color: col } }).then(function(r){
     if(r.error || (r.data && r.data.error)){
-      acctMsg("Account nahi bana: " + ((r.data && r.data.error) || (r.error && r.error.message) || ""), "bad");
+      var msg = (r.data && r.data.error) || (r.error && r.error.message) || "error";
+      if(r.error && r.error.context && typeof r.error.context.json === "function"){
+        r.error.context.json().then(function(j){
+          acctMsg("Account nahi bana: " + ((j && j.error) ? j.error : msg), "bad");
+        }).catch(function(){ acctMsg("Account nahi bana: " + msg, "bad"); });
+      } else {
+        acctMsg("Account nahi bana: " + msg, "bad");
+      }
       return;
     }
     sb.auth.signInWithPassword({ email: ph + "@nvproyals.in", password: pw }).then(function(){
@@ -1025,8 +1032,15 @@ function doReset(){
   m.className = "msg"; m.textContent = "Password badal raha hai…";
   sb.functions.invoke("retail-reset", { body: { phone: ph, color: col, new_password: np } }).then(function(r){
     if(r.error || (r.data && r.data.error)){
+      var msg2 = (r.data && r.data.error) || (r.error && r.error.message) || "error";
       m.className = "msg bad";
-      m.textContent = "Password nahi badla: " + ((r.data && r.data.error) || (r.error && r.error.message) || "");
+      if(r.error && r.error.context && typeof r.error.context.json === "function"){
+        r.error.context.json().then(function(j){
+          m.textContent = "Password nahi badla: " + ((j && j.error) ? j.error : msg2);
+        }).catch(function(){ m.textContent = "Password nahi badla: " + msg2; });
+      } else {
+        m.textContent = "Password nahi badla: " + msg2;
+      }
       return;
     }
     m.className = "msg ok"; m.textContent = "Password badal gaya — ab naye password se login karein.";
