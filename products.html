@@ -429,7 +429,7 @@ function loadAll(){
 
 function loadItems(){
   sb.from("products").select("*").order("sort_order").then(function(r){
-    ITEMS=r.data||[]; renderItems(); renderLow(); renderDash();
+    ITEMS=r.data||[]; renderItems(); renderDash();
   });
 }
 function loadCust(){
