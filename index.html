@@ -215,6 +215,7 @@
       <div class="tag" data-i18n="tag">Legacy of Purity</div>
     </div>
     <div class="menu">
+      <button class="opt primary" onclick="show('acct')" data-i18n="m.login">Login</button>
       <button class="opt" onclick="show('contact')" data-i18n="m.contact">Contact Us</button>
       <button class="opt" onclick="show('about')" data-i18n="m.about">About Us</button>
       <button class="opt" onclick="show('products')" data-i18n="m.products">Products</button>
@@ -283,16 +284,12 @@
     </div>
   </div>
 
-  <!-- ================= PRODUCTS (public shop) ================= -->
-  <div class="page" id="p-products">
+  <!-- ================= LOGIN / ACCOUNT ================= -->
+  <div class="page" id="p-acct">
     <div class="phead"><button class="back" onclick="show('home')">← Home</button></div>
-
-    <!-- grid -->
-    <div id="shopGridWrap">
-      <div class="eyebrow" data-i18n="pr.eyebrow">Our Products</div>
-      <h1 data-i18n="pr.title">Products</h1>
-      <p class="muted" data-i18n="pr.sub">Choose a product, add it to the cart, and place your order with your name and address. No login needed.</p>
-      <div class="card" style="margin-bottom:12px" id="acctCard">
+    <div class="eyebrow" data-i18n="ac.eyebrow">My account</div>
+    <h1 data-i18n="ac.pageTitle">Login</h1>
+      <div class="card" id="acctCard">
         <div id="acctGuest">
           <h2 data-i18n="ac.loginTitle">Login / New account</h2>
           <p class="muted" style="font-size:12.5px;margin:0 0 8px" data-i18n="ac.loginHint">Ek baar login karein — phir address aur order apne aap yaad rahenge.</p>
@@ -333,6 +330,17 @@
         </div>
       </div>
 
+  </div>
+
+  <!-- ================= PRODUCTS (public shop) ================= -->
+  <div class="page" id="p-products">
+    <div class="phead"><button class="back" onclick="show('home')">← Home</button></div>
+
+    <!-- grid -->
+    <div id="shopGridWrap">
+      <div class="eyebrow" data-i18n="pr.eyebrow">Our Products</div>
+      <h1 data-i18n="pr.title">Products</h1>
+      <p class="muted" data-i18n="pr.sub">Choose a product, add it to the cart, and place your order with your name and address. No login needed.</p>
       <div class="card" style="margin-bottom:12px">
         <h2 data-i18n="sh.myOrders">My orders</h2>
         <p class="muted" style="font-size:12.5px;margin:0 0 8px" data-i18n="sh.myOrdersHint">Apna mobile number daalein — aapke order aur unka status dikh jayega.</p>
@@ -971,6 +979,7 @@ function acctLogin(){
     if(r.error){ acctMsg("Mobile ya password galat hai.","bad"); return; }
     acctMsg("");
     acctRefresh();
+    setTimeout(function(){ if(AC_ME) show("products"); }, 900);
   });
 }
 
@@ -1068,7 +1077,7 @@ var I18N = {
   "sh.cartTitle":"My cart","sh.priceDetails":"Price details","sh.itemsTotal":"Items total","sh.delivery":"Delivery","sh.free":"FREE","sh.total":"Total amount","sh.placeOrder":"Place order",
   "sh.deliverTo":"Delivery address","sh.name":"Full name *","sh.mobile":"Mobile number *","sh.pin":"Pincode *","sh.locality":"Locality *","sh.address":"Address (area and street) *",
   "sh.city":"City / District *","sh.state":"State *","sh.landmark":"Landmark (optional)","sh.type":"Address type","sh.home":"Home","sh.work":"Work",
-  "sh.saveDeliver":"Save and place order","sh.addrSaved":"Aapka pichhla address apne aap bhar jata hai — zarurat ho to badal dein.","sh.doneTitle":"Order placed","sh.doneText":"NVP ROYALS will call you and tell you the delivery date.","sh.more":"Shop more","sh.myOrders":"My orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check","ac.loginTitle":"Login / New account","ac.loginHint":"Ek baar login karein — phir address aur order apne aap yaad rahenge.","ac.mobile":"Mobile number","ac.password":"Password","ac.name":"Your name (new account)","ac.login":"Login","ac.signup":"New account","ac.hello":"Welcome","ac.logout":"Sign out","ac.color":"Favourite colour (for password recovery)","ac.forgot":"Forgot password?","ac.resetTitle":"Reset password","ac.colorQ":"Favourite colour (the one you set)","ac.newPass":"New password","ac.resetBtn":"Set new password","ac.cancel":"Cancel",
+  "sh.saveDeliver":"Save and place order","sh.addrSaved":"Aapka pichhla address apne aap bhar jata hai — zarurat ho to badal dein.","sh.doneTitle":"Order placed","sh.doneText":"NVP ROYALS will call you and tell you the delivery date.","sh.more":"Shop more","sh.myOrders":"My orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check","ac.eyebrow":"My account","ac.pageTitle":"Login / My account","ac.loginTitle":"Login / New account","ac.loginHint":"Ek baar login karein — phir address aur order apne aap yaad rahenge.","ac.mobile":"Mobile number","ac.password":"Password","ac.name":"Your name (new account)","ac.login":"Login","ac.signup":"New account","ac.hello":"Welcome","ac.logout":"Sign out","ac.color":"Favourite colour (for password recovery)","ac.forgot":"Forgot password?","ac.resetTitle":"Reset password","ac.colorQ":"Favourite colour (the one you set)","ac.newPass":"New password","ac.resetBtn":"Set new password","ac.cancel":"Cancel",
   "pr.eyebrow":"Our Products","pr.title":"Products","pr.sub":"Choose a product, add it to the cart, and place your order with your name and address. No login needed.",
   "dl.eyebrow":"Dealership","dl.title":"Become a Distributor",
   "dl.sub":"Fill this form. We will check your area — if no distributor is there, we will approve you and message you on WhatsApp.",
@@ -1112,7 +1121,7 @@ var I18N = {
   "sh.cartTitle":"मेरी टोकरी","sh.priceDetails":"कीमत का ब्यौरा","sh.itemsTotal":"सामान का कुल","sh.delivery":"डिलीवरी","sh.free":"मुफ़्त","sh.total":"कुल राशि","sh.placeOrder":"ऑर्डर करें",
   "sh.deliverTo":"डिलीवरी का पता","sh.name":"पूरा नाम *","sh.mobile":"मोबाइल नंबर *","sh.pin":"पिनकोड *","sh.locality":"इलाका *","sh.address":"पता (एरिया और स्ट्रीट) *",
   "sh.city":"शहर / ज़िला *","sh.state":"राज्य *","sh.landmark":"लैंडमार्क (वैकल्पिक)","sh.type":"पते का प्रकार","sh.home":"घर","sh.work":"काम",
-  "sh.saveDeliver":"सेव करें और ऑर्डर करें","sh.addrSaved":"आपका पिछला पता अपने आप भर जाता है — ज़रूरत हो तो बदल दें।","sh.doneTitle":"ऑर्डर हो गया","sh.doneText":"NVP ROYALS आपको कॉल करके डिलीवरी की तारीख बताएगा।","sh.more":"और खरीदें","sh.myOrders":"मेरे ऑर्डर","sh.myOrdersHint":"अपना मोबाइल नंबर डालें — आपके ऑर्डर और उनका स्टेटस दिख जाएगा।","sh.checkOrders":"देखें","ac.loginTitle":"लॉगिन / नया अकाउंट","ac.loginHint":"एक बार लॉगिन करें — फिर पता और ऑर्डर अपने आप याद रहेंगे।","ac.mobile":"मोबाइल नंबर","ac.password":"पासवर्ड","ac.name":"आपका नाम (नया अकाउंट)","ac.login":"लॉगिन","ac.signup":"नया अकाउंट","ac.hello":"नमस्ते","ac.logout":"साइन आउट","ac.color":"पसंदीदा रंग (पासवर्ड भूलने पर काम आएगा)","ac.forgot":"पासवर्ड भूल गए?","ac.resetTitle":"पासवर्ड बदलें","ac.colorQ":"पसंदीदा रंग (जो आपने रखा था)","ac.newPass":"नया पासवर्ड","ac.resetBtn":"नया पासवर्ड सेट करें","ac.cancel":"रद्द करें",
+  "sh.saveDeliver":"सेव करें और ऑर्डर करें","sh.addrSaved":"आपका पिछला पता अपने आप भर जाता है — ज़रूरत हो तो बदल दें।","sh.doneTitle":"ऑर्डर हो गया","sh.doneText":"NVP ROYALS आपको कॉल करके डिलीवरी की तारीख बताएगा।","sh.more":"और खरीदें","sh.myOrders":"मेरे ऑर्डर","sh.myOrdersHint":"अपना मोबाइल नंबर डालें — आपके ऑर्डर और उनका स्टेटस दिख जाएगा।","sh.checkOrders":"देखें","ac.eyebrow":"मेरा अकाउंट","ac.pageTitle":"लॉगिन / मेरा अकाउंट","ac.loginTitle":"लॉगिन / नया अकाउंट","ac.loginHint":"एक बार लॉगिन करें — फिर पता और ऑर्डर अपने आप याद रहेंगे।","ac.mobile":"मोबाइल नंबर","ac.password":"पासवर्ड","ac.name":"आपका नाम (नया अकाउंट)","ac.login":"लॉगिन","ac.signup":"नया अकाउंट","ac.hello":"नमस्ते","ac.logout":"साइन आउट","ac.color":"पसंदीदा रंग (पासवर्ड भूलने पर काम आएगा)","ac.forgot":"पासवर्ड भूल गए?","ac.resetTitle":"पासवर्ड बदलें","ac.colorQ":"पसंदीदा रंग (जो आपने रखा था)","ac.newPass":"नया पासवर्ड","ac.resetBtn":"नया पासवर्ड सेट करें","ac.cancel":"रद्द करें",
   "pr.eyebrow":"हमारे उत्पाद","pr.title":"उत्पाद","pr.sub":"उत्पाद चुनें, टोकरी में डालें और अपना नाम-पता देकर ऑर्डर करें। लॉगिन की ज़रूरत नहीं।",
   "dl.eyebrow":"डीलरशिप","dl.title":"डिस्ट्रीब्यूटर बनें",
   "dl.sub":"यह फ़ॉर्म भरें। हम आपका इलाका देखेंगे — अगर वहाँ कोई डिस्ट्रीब्यूटर नहीं है, तो हम आपको मंज़ूरी देंगे और WhatsApp पर मैसेज करेंगे।",
@@ -1157,7 +1166,7 @@ var I18N = {
   "sh.cartTitle":"Meri tokri","sh.priceDetails":"Price ka byora","sh.itemsTotal":"Items total","sh.delivery":"Delivery","sh.free":"FREE","sh.total":"Total amount","sh.placeOrder":"Order karein",
   "sh.deliverTo":"Delivery ka pata","sh.name":"Poora naam *","sh.mobile":"Mobile number *","sh.pin":"Pincode *","sh.locality":"Ilaaka *","sh.address":"Pata (area aur street) *",
   "sh.city":"Shehar / zila *","sh.state":"Rajya *","sh.landmark":"Landmark (optional)","sh.type":"Pate ka type","sh.home":"Ghar","sh.work":"Kaam",
-  "sh.saveDeliver":"Save karein aur order karein","sh.addrSaved":"Aapka pichhla address apne aap bhar jata hai — zarurat ho to badal dein.","sh.doneTitle":"Order ho gaya","sh.doneText":"NVP ROYALS aapko call karke delivery ki tareekh batayega.","sh.more":"Aur khareedein","sh.myOrders":"Mere orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check","ac.loginTitle":"Login / New account","ac.loginHint":"Ek baar login karein — phir address aur order apne aap yaad rahenge.","ac.mobile":"Mobile number","ac.password":"Password","ac.name":"Your name (new account)","ac.login":"Login","ac.signup":"New account","ac.hello":"Welcome","ac.logout":"Sign out","ac.color":"Favourite colour (for password recovery)","ac.forgot":"Forgot password?","ac.resetTitle":"Reset password","ac.colorQ":"Favourite colour (the one you set)","ac.newPass":"New password","ac.resetBtn":"Set new password","ac.cancel":"Cancel",
+  "sh.saveDeliver":"Save karein aur order karein","sh.addrSaved":"Aapka pichhla address apne aap bhar jata hai — zarurat ho to badal dein.","sh.doneTitle":"Order ho gaya","sh.doneText":"NVP ROYALS aapko call karke delivery ki tareekh batayega.","sh.more":"Aur khareedein","sh.myOrders":"Mere orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check","ac.eyebrow":"My account","ac.pageTitle":"Login / My account","ac.loginTitle":"Login / New account","ac.loginHint":"Ek baar login karein — phir address aur order apne aap yaad rahenge.","ac.mobile":"Mobile number","ac.password":"Password","ac.name":"Your name (new account)","ac.login":"Login","ac.signup":"New account","ac.hello":"Welcome","ac.logout":"Sign out","ac.color":"Favourite colour (for password recovery)","ac.forgot":"Forgot password?","ac.resetTitle":"Reset password","ac.colorQ":"Favourite colour (the one you set)","ac.newPass":"New password","ac.resetBtn":"Set new password","ac.cancel":"Cancel",
   "pr.eyebrow":"Hamare Products","pr.title":"Products","pr.sub":"Product chunein, cart mein daalein aur naam-pata dekar order karein. Login ki zaroorat nahi.",
   "dl.eyebrow":"Dealership","dl.title":"Distributor Banein",
   "dl.sub":"Ye form bharein. Hum aapka ilaaka dekhenge — agar wahan koi distributor nahi hai, to hum aapko approval denge aur WhatsApp par message karenge.",
@@ -1192,8 +1201,9 @@ function setLang(l){ lang = l; lsSet("nvp_lang", l); applyLang(); }
 /* ============================================================
    NAVIGATION — all pages inside this one file
    ============================================================ */
-var PAGES = ["home","contact","about","products","dealer","login","portal","help"];
+var PAGES = ["home","contact","about","products","dealer","login","portal","help","acct"];
 function show(page, r){
+  if(page === "acct") setTimeout(acctRefresh, 60);
   if(page === "products"){ shopView("shopGridWrap"); setTimeout(function(){
     loadRetail(); loadShopCfg(); acctRefresh();
     var a = loadAddr();
