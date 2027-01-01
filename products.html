@@ -432,6 +432,8 @@ function go(v){
 function loadAll(){
   loadItems(); loadCust(); loadBills(); loadOrders(); loadRetailOrders(); loadShop(); loadDelivery();
   setTimeout(cleanupOld, 2500);
+  if(window.__nvpCleanTimer) clearInterval(window.__nvpCleanTimer);
+  window.__nvpCleanTimer = setInterval(cleanupOld, 5*60*1000);
   if(!$("varRows").children.length) addVarRow();
 }
 
@@ -951,12 +953,20 @@ function openBill(id){
 /* ================= 30 DIN SE PURANE ORDER/BILL DELETE ================= */
 function cleanupOld(){
   try{
-    var cut = new Date(Date.now() - 30*24*60*60*1000).toISOString();
-    sb.from("bill_items").delete().lt("created_at", cut).then(function(){});
-    sb.from("bills").delete().lt("created_at", cut).then(function(){});
-    sb.from("order_items").delete().lt("created_at", cut).then(function(){});
-    sb.from("orders").delete().lt("created_at", cut).then(function(){});
-    sb.from("retail_orders").delete().lt("created_at", cut).then(function(){});
+    /* 30 din se purane bill delete */
+    var cut30 = new Date(Date.now() - 30*24*60*60*1000).toISOString();
+    sb.from("bill_items").delete().lt("created_at", cut30).then(function(){});
+    sb.from("bills").delete().lt("created_at", cut30).then(function(){});
+
+    /* orders: 2 ghante se purane pending order delete */
+    var cut2 = new Date(Date.now() - 2*60*60*1000).toISOString();
+    sb.from("order_items").delete().lt("created_at", cut2).then(function(){});
+    sb.from("orders").delete().lt("created_at", cut2).then(function(){});
+    sb.from("retail_orders").delete().lt("created_at", cut2).then(function(){});
+
+    /* jo order accept/reject/cancel ho chuke — turant delete */
+    sb.from("orders").delete().in("status", ["approved","rejected","cancelled"]).then(function(){});
+    sb.from("retail_orders").delete().in("status", ["approved","rejected","cancelled"]).then(function(){});
   } catch(e){}
 }
 
@@ -1195,7 +1205,7 @@ function approveRetail(id){
                unit:x.unit, qty:x.qty, rate:x.rate, amount:x.amount };
     });
     sb.from("bill_items").insert(rows).then(function(){
-      sb.from("retail_orders").update({status:"approved", bill_id:billId, delivery_days:days}).eq("id",id).then(function(){
+      sb.from("retail_orders").delete().eq("id",id).then(function(){
         its.forEach(function(x){
           var p = ITEMS.filter(function(q){return String(q.id)===String(x.product_id);})[0];
           if(!p || p.stock_outer===null || p.stock_outer===undefined) return;
@@ -1261,7 +1271,8 @@ function approveOrder(id){
                unit:x.unit, qty:x.qty, rate:x.rate, amount:x.amount };
     });
     sb.from("bill_items").insert(rows).then(function(){
-      sb.from("orders").update({status:"approved", bill_id:billId}).eq("id",id).then(function(){
+      sb.from("order_items").delete().eq("order_id",id).then(function(){
+      sb.from("orders").delete().eq("id",id).then(function(){
         its.forEach(function(x){
           var p=ITEMS.filter(function(q){return String(q.id)===String(x.product_id);})[0];
           if(!p || p.stock_outer===null || p.stock_outer===undefined) return;
@@ -1272,14 +1283,17 @@ function approveOrder(id){
         go("bills"); showInvoice(LAST);
         loadOrders(); loadBills(); loadItems();
       });
+      });
     });
   });
 }
 
 function rejectOrder(id){
   if(!confirm("Reject this order?")) return;
-  sb.from("orders").update({status:"rejected"}).eq("id",id).then(function(r){
-    if(r.error){ alert(r.error.message); return; } loadOrders();
+  sb.from("order_items").delete().eq("order_id",id).then(function(){
+    sb.from("orders").delete().eq("id",id).then(function(r){
+      if(r.error){ alert(r.error.message); return; } loadOrders();
+    });
   });
 }
 
