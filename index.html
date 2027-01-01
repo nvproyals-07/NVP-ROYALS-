@@ -215,7 +215,7 @@
       <div class="tag" data-i18n="tag">Legacy of Purity</div>
     </div>
     <div class="menu">
-      <button class="opt primary" onclick="show('acct')" data-i18n="m.login">Login</button>
+      <button class="opt primary" id="homeLoginBtn" onclick="show('acct')" data-i18n="m.login">Login</button>
       <button class="opt" onclick="show('contact')" data-i18n="m.contact">Contact Us</button>
       <button class="opt" onclick="show('about')" data-i18n="m.about">About Us</button>
       <button class="opt" onclick="show('products')" data-i18n="m.products">Products</button>
@@ -1007,6 +1007,11 @@ var AC_ME = null;
 function acctMsg(t, k){ var m = document.getElementById("ac_msg"); if(m){ m.className = "msg" + (k?" "+k:""); m.textContent = t || ""; } }
 
 function acctUI(){
+  var hb = document.getElementById("homeLoginBtn");
+  if(hb){
+    hb.setAttribute("data-i18n", AC_ME ? "m.acct" : "m.login");
+    hb.textContent = t(AC_ME ? "m.acct" : "m.login");
+  }
   var g = document.getElementById("acctGuest"), l = document.getElementById("acctLogged");
   if(!g || !l) return;
   if(AC_ME){ g.classList.add("hidden"); l.classList.remove("hidden"); document.getElementById("ac_who").textContent = AC_ME.name + " · " + AC_ME.phone; }
@@ -1127,7 +1132,7 @@ function acctLogout(){
 var I18N = {
  en:{
   "top.customer":"Already Customer","top.distributor":"Already Distributor","tag":"Legacy of Purity",
-  "m.login":"Login","m.contact":"Contact Us","m.about":"About Us","m.products":"Products","m.dealer":"Become a Distributor","m.help":"How to use this website","m.shop":"Shop — Retail",
+  "m.login":"Login","m.acct":"My account","m.contact":"Contact Us","m.about":"About Us","m.products":"Products","m.dealer":"Become a Distributor","m.help":"How to use this website","m.shop":"Shop — Retail",
   "rt.eyebrow":"Retail Shop","rt.title":"Buy retail — anyone can order","rt.sub":"No login needed. Add products, enter your name and phone, and we will call you.",
   "rt.cart":"Your cart","rt.name":"Your name *","rt.phone":"Mobile number *","rt.pin":"PIN code *","rt.addr":"Full address *","rt.order":"Place order","rt.items":"Products",
   "hp.eyebrow":"How to use","hp.title":"How this website works",
@@ -1172,7 +1177,7 @@ var I18N = {
  },
  hi:{
   "top.customer":"मौजूदा ग्राहक","top.distributor":"मौजूदा डिस्ट्रीब्यूटर","tag":"शुद्धता की विरासत",
-  "m.login":"लॉगिन","m.contact":"संपर्क करें","m.about":"हमारे बारे में","m.products":"उत्पाद","m.dealer":"डिस्ट्रीब्यूटर बनें","m.help":"वेबसाइट कैसे इस्तेमाल करें","m.shop":"दुकान — रिटेल",
+  "m.login":"लॉगिन","m.acct":"मेरा अकाउंट","m.contact":"संपर्क करें","m.about":"हमारे बारे में","m.products":"उत्पाद","m.dealer":"डिस्ट्रीब्यूटर बनें","m.help":"वेबसाइट कैसे इस्तेमाल करें","m.shop":"दुकान — रिटेल",
   "rt.eyebrow":"रिटेल दुकान","rt.title":"रिटेल में खरीदें — कोई भी ऑर्डर कर सकता है","rt.sub":"लॉगिन की ज़रूरत नहीं। उत्पाद चुनें, अपना नाम और मोबाइल डालें, हम कॉल करेंगे।",
   "rt.cart":"आपकी टोकरी","rt.name":"आपका नाम *","rt.phone":"मोबाइल नंबर *","rt.pin":"पिन कोड *","rt.addr":"पूरा पता *","rt.order":"ऑर्डर करें","rt.items":"उत्पाद",
   "hp.eyebrow":"कैसे इस्तेमाल करें","hp.title":"यह वेबसाइट कैसे काम करती है",
@@ -1283,7 +1288,7 @@ function setLang(l){ lang = l; lsSet("nvp_lang", l); applyLang(); }
    ============================================================ */
 var PAGES = ["home","contact","about","products","dealer","login","portal","help","acct","myorders"];
 function show(page, r){
-  if(page === "acct") setTimeout(acctRefresh, 60);
+  if(page === "home" || page === "acct") setTimeout(acctRefresh, 60);
   if(page === "myorders") setTimeout(showMyOrders, 60);
   if(page === "products"){ shopView("shopGridWrap"); setTimeout(function(){
     loadRetail(); loadShopCfg(); acctRefresh();
