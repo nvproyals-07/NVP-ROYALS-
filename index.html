@@ -350,6 +350,8 @@
     <p class="muted" data-i18n="mo.sub">Aapke order aur unka status. Jo order abhi confirm nahi hua, use cancel kar sakte hain.</p>
     <div class="card">
       <div id="myOrdersFull"><p class="muted" style="font-size:13px">Loading…</p></div>
+      <div id="myOrdersOld" class="hidden" style="margin-top:14px"></div>
+      <button class="btn line sm hidden" id="oldOrdersBtn" style="margin-top:12px" onclick="toggleOldOrders()" data-i18n="mo.old">Purane orders</button>
     </div>
   </div>
 
@@ -362,14 +364,8 @@
       <div class="eyebrow" data-i18n="pr.eyebrow">Our Products</div>
       <h1 data-i18n="pr.title">Products</h1>
       <p class="muted" data-i18n="pr.sub">Choose a product, add it to the cart, and place your order with your name and address. No login needed.</p>
-      <div class="card" style="margin-bottom:12px">
-        <h2 data-i18n="sh.myOrders">My orders</h2>
-        <p class="muted" style="font-size:12.5px;margin:0 0 8px" data-i18n="sh.myOrdersHint">Apna mobile number daalein — aapke order aur unka status dikh jayega.</p>
-        <div class="row2" style="display:flex;gap:9px">
-          <div style="flex:1"><input id="myPhone" inputmode="numeric" maxlength="10" placeholder="10 digit mobile number"></div>
-          <div><button class="btn sm" onclick="myOrders()" data-i18n="sh.checkOrders">Check</button></div>
-        </div>
-        <div id="myOrdersBox" style="margin-top:10px"></div>
+      <div style="margin-bottom:12px">
+        <button class="btn line sm" onclick="show('myorders')" data-i18n="sh.myOrders">My orders</button>
       </div>
 
       <input id="rSearch" placeholder="Search products…" oninput="filterShop()" style="margin-bottom:12px">
@@ -703,39 +699,76 @@ function fillAddr(){
   if(a.type) setAddrType(a.type);
 }
 
+var MY_OLD = [], MY_OLD_OPEN = false;
+
+function orderCardHtml(o, ph){
+  var st = o.status || "pending";
+  var line;
+  if(st === "approved") line = o.delivery_days ? ("Accept — " + o.delivery_days + " din me pahunch jayega") : "Accept ho gaya";
+  else if(st === "rejected") line = "Reject ho gaya";
+  else if(st === "cancelled") line = "Aapne cancel kar diya";
+  else line = "Order mila — confirm hone wala hai";
+  var its = (o.items || []).map(function(x){
+    return "<div class='om'>" + x.product_name + " — " + x.qty + " × ₹" + x.rate + "</div>";
+  }).join("");
+  var btn = (st === "pending")
+    ? "<button class='btn line sm' style='margin-top:8px' onclick=\"cancelOrder(" + o.id + ",'" + ph + "')\">" + t("mo.cancel") + "</button>"
+    : "";
+  return "<div class='ord'><div class='on'>₹" + Number(o.total||0).toFixed(0) +
+    "<span class='badge " + st + "'>" + st + "</span></div>" +
+    "<div class='om'>" + new Date(o.created_at).toLocaleDateString() + " · " + line + "</div>" + its + btn + "</div>";
+}
+
 function showMyOrders(){
   var box = document.getElementById("myOrdersFull");
+  var oldBox = document.getElementById("myOrdersOld");
+  var oldBtn = document.getElementById("oldOrdersBtn");
   if(!box) return;
+  MY_OLD_OPEN = false;
+
   var ph = (AC_ME && AC_ME.phone) ? AC_ME.phone : "";
+  if(!ph){ var a = loadAddr(); ph = (a && a.phone) || ""; }
   if(!ph){
-    var a = loadAddr();
-    ph = (a && a.phone) || "";
+    box.innerHTML = "<p class='muted' style='font-size:13px'>Pehle login karein — phir aapke order yahan dikhenge.</p>";
+    if(oldBtn) oldBtn.classList.add("hidden");
+    if(oldBox){ oldBox.innerHTML = ""; oldBox.classList.add("hidden"); }
+    return;
   }
-  if(!ph){ box.innerHTML = "<p class='muted' style='font-size:13px'>Pehle login karein — phir aapke order yahan dikhenge.</p>"; return; }
   box.innerHTML = "<p class='muted' style='font-size:13px'>Loading…</p>";
   if(!sb) return;
   sb.rpc("get_retail_orders", { p_phone: ph }).then(function(r){
     if(r.error){ box.innerHTML = "<p class='muted' style='font-size:13px'>Orders load nahi hue. Internet check karein.</p>"; return; }
     var list = r.data || [];
-    if(!list.length){ box.innerHTML = "<p class='muted' style='font-size:13px'>Abhi koi order nahi hai.</p>"; return; }
-    box.innerHTML = list.map(function(o){
-      var st = o.status || "pending";
-      var line;
-      if(st === "approved") line = o.delivery_days ? ("Accept — " + o.delivery_days + " din me pahunch jayega") : "Accept ho gaya";
-      else if(st === "rejected") line = "Reject ho gaya";
-      else if(st === "cancelled") line = "Aapne cancel kar diya";
-      else line = "Order mila — confirm hone wala hai";
-      var its = (o.items || []).map(function(x){
-        return "<div class='om'>" + x.product_name + " — " + x.qty + " × ₹" + x.rate + "</div>";
-      }).join("");
-      var btn = (st === "pending")
-        ? "<button class='btn line sm' style='margin-top:8px' onclick=\"cancelOrder(" + o.id + ",'" + ph + "')\">" + t("mo.cancel") + "</button>"
-        : "";
-      return "<div class='ord'><div class='on'>₹" + Number(o.total||0).toFixed(0) +
-        "<span class='badge " + st + "'>" + st + "</span></div>" +
-        "<div class='om'>" + new Date(o.created_at).toLocaleDateString() + " · " + line + "</div>" + its + btn + "</div>";
-    }).join("");
+    if(!list.length){
+      box.innerHTML = "<p class='muted' style='font-size:13px'>Abhi koi order nahi hai.</p>";
+      if(oldBtn) oldBtn.classList.add("hidden");
+      return;
+    }
+    var active = list.filter(function(o){ return (o.status||"pending") === "pending" || o.status === "approved"; });
+    MY_OLD = list.filter(function(o){ return o.status === "cancelled" || o.status === "rejected"; });
+
+    box.innerHTML = active.length
+      ? active.map(function(o){ return orderCardHtml(o, ph); }).join("")
+      : "<p class='muted' style='font-size:13px'>Abhi koi chalu order nahi hai.</p>";
+
+    if(oldBox){
+      oldBox.innerHTML = MY_OLD.map(function(o){ return orderCardHtml(o, ph); }).join("");
+      oldBox.classList.add("hidden");
+    }
+    if(oldBtn){
+      if(MY_OLD.length){ oldBtn.classList.remove("hidden"); oldBtn.textContent = t("mo.old") + " (" + MY_OLD.length + ")"; }
+      else oldBtn.classList.add("hidden");
+    }
   });
+}
+
+function toggleOldOrders(){
+  var oldBox = document.getElementById("myOrdersOld");
+  var oldBtn = document.getElementById("oldOrdersBtn");
+  if(!oldBox) return;
+  MY_OLD_OPEN = !MY_OLD_OPEN;
+  oldBox.classList.toggle("hidden", !MY_OLD_OPEN);
+  if(oldBtn) oldBtn.textContent = MY_OLD_OPEN ? t("mo.hideOld") : (t("mo.old") + " (" + MY_OLD.length + ")");
 }
 
 function cancelOrder(id, phone){
@@ -832,15 +865,17 @@ function openDetail(pid){
   var pics = (DCUR.photos && DCUR.photos.length) ? DCUR.photos : (DCUR.photo_url ? [DCUR.photo_url] : []);
   var html = "";
   if(pics.length){
-    html += "<div class='gal-inline'><img id='dMain' src='" + pics[0] + "' alt=''></div>";
+    html += "<div class='gal-inline' style='width:100%;max-height:230px;overflow:hidden;border-radius:16px'>" +
+            "<img id='dMain' src='" + pics[0] + "' alt='' style='display:block;width:100%;height:230px;max-height:230px;object-fit:cover'>" +
+            "</div>";
     if(pics.length > 1){
       html += "<div class='thumbs-row'>" + pics.map(function(u,i){
-        return "<img src='" + u + "' onclick=\"document.getElementById('dMain').src='" + u + "'\" class='" + (i===0?"on":"") + "'>";
+        return "<img src='" + u + "' style='width:56px;height:56px;object-fit:cover;border-radius:9px' onclick=\"document.getElementById('dMain').src='" + u + "'\" class='" + (i===0?"on":"") + "'>";
       }).join("") + "</div>";
     }
   }
   if(DCUR.video_url){
-    html += "<video controls playsinline style='width:100%;border-radius:12px;margin-top:10px' src='" + DCUR.video_url + "'></video>";
+    html += "<video controls playsinline style='width:100%;max-height:230px;border-radius:12px;margin-top:10px;background:#000' src='" + DCUR.video_url + "'></video>";
   }
   document.getElementById("dPhotos").innerHTML = html;
   document.getElementById("dName").textContent = DCUR.name || "";
@@ -1174,7 +1209,7 @@ var I18N = {
   "sh.deliverTo":"Delivery address","sh.name":"Full name *","sh.mobile":"Mobile number *","sh.pin":"Pincode *","sh.locality":"Locality *","sh.address":"Address (area and street) *",
   "sh.city":"City / District *","sh.state":"State *","sh.landmark":"Landmark (optional)","sh.type":"Address type","sh.home":"Home","sh.work":"Work",
   "sh.saveDeliver":"Save and place order","sh.addrSaved":"Aapka pichhla address apne aap bhar jata hai — zarurat ho to badal dein.","sh.doneTitle":"Order placed","sh.doneText":"NVP ROYALS will call you and tell you the delivery date.","sh.more":"Shop more","sh.myOrders":"My orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check","ac.eyebrow":"My account","ac.pageTitle":"Login / My account","ac.loginTitle":"Login / New account","ac.loginHint":"Ek baar login karein — phir address aur order apne aap yaad rahenge.","ac.mobile":"Mobile number","ac.password":"Password","ac.name":"Your name (new account)","ac.login":"Login","ac.signup":"New account","ac.hello":"Welcome","ac.logout":"Sign out","ac.color":"Favourite colour (for password recovery)","ac.forgot":"Forgot password?","ac.resetTitle":"Reset password","ac.colorQ":"Favourite colour (the one you set)","ac.newPass":"New password","ac.resetBtn":"Set new password","ac.cancel":"Cancel",
-  "mo.eyebrow":"My orders","mo.title":"My orders","mo.btn":"My orders","mo.sub":"Aapke order aur unka status. Jo order abhi confirm nahi hua, use cancel kar sakte hain.","mo.cancel":"Cancel order","mo.cancelled":"Order cancel ho gaya",
+  "mo.eyebrow":"My orders","mo.title":"My orders","mo.btn":"My orders","mo.sub":"Aapke order aur unka status. Jo order abhi confirm nahi hua, use cancel kar sakte hain.","mo.cancel":"Cancel order","mo.cancelled":"Order cancel ho gaya","mo.old":"Old orders","mo.hideOld":"Hide old orders",
   "pr.eyebrow":"Our Products","pr.title":"Products","pr.sub":"Choose a product, add it to the cart, and place your order with your name and address. No login needed.",
   "dl.eyebrow":"Dealership","dl.title":"Become a Distributor",
   "dl.sub":"Fill this form. We will check your area — if no distributor is there, we will approve you and message you on WhatsApp.",
@@ -1219,7 +1254,7 @@ var I18N = {
   "sh.deliverTo":"डिलीवरी का पता","sh.name":"पूरा नाम *","sh.mobile":"मोबाइल नंबर *","sh.pin":"पिनकोड *","sh.locality":"इलाका *","sh.address":"पता (एरिया और स्ट्रीट) *",
   "sh.city":"शहर / ज़िला *","sh.state":"राज्य *","sh.landmark":"लैंडमार्क (वैकल्पिक)","sh.type":"पते का प्रकार","sh.home":"घर","sh.work":"काम",
   "sh.saveDeliver":"सेव करें और ऑर्डर करें","sh.addrSaved":"आपका पिछला पता अपने आप भर जाता है — ज़रूरत हो तो बदल दें।","sh.doneTitle":"ऑर्डर हो गया","sh.doneText":"NVP ROYALS आपको कॉल करके डिलीवरी की तारीख बताएगा।","sh.more":"और खरीदें","sh.myOrders":"मेरे ऑर्डर","sh.myOrdersHint":"अपना मोबाइल नंबर डालें — आपके ऑर्डर और उनका स्टेटस दिख जाएगा।","sh.checkOrders":"देखें","ac.eyebrow":"मेरा अकाउंट","ac.pageTitle":"लॉगिन / मेरा अकाउंट","ac.loginTitle":"लॉगिन / नया अकाउंट","ac.loginHint":"एक बार लॉगिन करें — फिर पता और ऑर्डर अपने आप याद रहेंगे।","ac.mobile":"मोबाइल नंबर","ac.password":"पासवर्ड","ac.name":"आपका नाम (नया अकाउंट)","ac.login":"लॉगिन","ac.signup":"नया अकाउंट","ac.hello":"नमस्ते","ac.logout":"साइन आउट","ac.color":"पसंदीदा रंग (पासवर्ड भूलने पर काम आएगा)","ac.forgot":"पासवर्ड भूल गए?","ac.resetTitle":"पासवर्ड बदलें","ac.colorQ":"पसंदीदा रंग (जो आपने रखा था)","ac.newPass":"नया पासवर्ड","ac.resetBtn":"नया पासवर्ड सेट करें","ac.cancel":"रद्द करें",
-  "mo.eyebrow":"मेरे ऑर्डर","mo.title":"मेरे ऑर्डर","mo.btn":"मेरे ऑर्डर","mo.sub":"आपके ऑर्डर और उनका स्टेटस। जो ऑर्डर अभी कन्फर्म नहीं हुआ, उसे रद्द कर सकते हैं।","mo.cancel":"ऑर्डर रद्द करें","mo.cancelled":"ऑर्डर रद्द हो गया",
+  "mo.eyebrow":"मेरे ऑर्डर","mo.title":"मेरे ऑर्डर","mo.btn":"मेरे ऑर्डर","mo.sub":"आपके ऑर्डर और उनका स्टेटस। जो ऑर्डर अभी कन्फर्म नहीं हुआ, उसे रद्द कर सकते हैं।","mo.cancel":"ऑर्डर रद्द करें","mo.cancelled":"ऑर्डर रद्द हो गया","mo.old":"पुराने ऑर्डर","mo.hideOld":"पुराने ऑर्डर छिपाएँ",
   "pr.eyebrow":"हमारे उत्पाद","pr.title":"उत्पाद","pr.sub":"उत्पाद चुनें, टोकरी में डालें और अपना नाम-पता देकर ऑर्डर करें। लॉगिन की ज़रूरत नहीं।",
   "dl.eyebrow":"डीलरशिप","dl.title":"डिस्ट्रीब्यूटर बनें",
   "dl.sub":"यह फ़ॉर्म भरें। हम आपका इलाका देखेंगे — अगर वहाँ कोई डिस्ट्रीब्यूटर नहीं है, तो हम आपको मंज़ूरी देंगे और WhatsApp पर मैसेज करेंगे।",
@@ -1265,7 +1300,7 @@ var I18N = {
   "sh.deliverTo":"Delivery ka pata","sh.name":"Poora naam *","sh.mobile":"Mobile number *","sh.pin":"Pincode *","sh.locality":"Ilaaka *","sh.address":"Pata (area aur street) *",
   "sh.city":"Shehar / zila *","sh.state":"Rajya *","sh.landmark":"Landmark (optional)","sh.type":"Pate ka type","sh.home":"Ghar","sh.work":"Kaam",
   "sh.saveDeliver":"Save karein aur order karein","sh.addrSaved":"Aapka pichhla address apne aap bhar jata hai — zarurat ho to badal dein.","sh.doneTitle":"Order ho gaya","sh.doneText":"NVP ROYALS aapko call karke delivery ki tareekh batayega.","sh.more":"Aur khareedein","sh.myOrders":"Mere orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check","ac.eyebrow":"My account","ac.pageTitle":"Login / My account","ac.loginTitle":"Login / New account","ac.loginHint":"Ek baar login karein — phir address aur order apne aap yaad rahenge.","ac.mobile":"Mobile number","ac.password":"Password","ac.name":"Your name (new account)","ac.login":"Login","ac.signup":"New account","ac.hello":"Welcome","ac.logout":"Sign out","ac.color":"Favourite colour (for password recovery)","ac.forgot":"Forgot password?","ac.resetTitle":"Reset password","ac.colorQ":"Favourite colour (the one you set)","ac.newPass":"New password","ac.resetBtn":"Set new password","ac.cancel":"Cancel",
-  "mo.eyebrow":"My orders","mo.title":"My orders","mo.btn":"My orders","mo.sub":"Aapke order aur unka status. Jo order abhi confirm nahi hua, use cancel kar sakte hain.","mo.cancel":"Cancel order","mo.cancelled":"Order cancel ho gaya",
+  "mo.eyebrow":"My orders","mo.title":"My orders","mo.btn":"My orders","mo.sub":"Aapke order aur unka status. Jo order abhi confirm nahi hua, use cancel kar sakte hain.","mo.cancel":"Cancel order","mo.cancelled":"Order cancel ho gaya","mo.old":"Old orders","mo.hideOld":"Hide old orders",
   "pr.eyebrow":"Hamare Products","pr.title":"Products","pr.sub":"Product chunein, cart mein daalein aur naam-pata dekar order karein. Login ki zaroorat nahi.",
   "dl.eyebrow":"Dealership","dl.title":"Distributor Banein",
   "dl.sub":"Ye form bharein. Hum aapka ilaaka dekhenge — agar wahan koi distributor nahi hai, to hum aapko approval denge aur WhatsApp par message karenge.",
