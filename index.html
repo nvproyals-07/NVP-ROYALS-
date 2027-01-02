@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0A1F44">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -170,6 +171,14 @@
   .thumbs-row img{ width:56px; height:56px; object-fit:cover; border-radius:9px; flex:0 0 auto;
                    border:2px solid transparent; cursor:pointer; }
   .thumbs-row img.on{ border-color:var(--gold); }
+  .mapbtns{ display:flex; gap:6px; margin-bottom:8px; }
+  .mapbtn{ padding:6px 14px; border-radius:20px; border:1.5px solid var(--line); background:transparent;
+           color:var(--muted); font-size:12px; font-weight:700; cursor:pointer; }
+  .mapbtn.on{ background:var(--gold); color:#1b1500; border-color:var(--gold); }
+  .track{ display:flex; gap:6px; margin-top:9px; }
+  .track .st{ flex:1; text-align:center; font-size:10.5px; padding:5px 4px; border-radius:8px;
+              background:rgba(169,188,217,.12); color:var(--muted); }
+  .track .st.on{ background:rgba(240,205,102,.2); color:var(--gold); font-weight:700; }
   .pcard .shot{ position:relative; }
   .pcard .shot .n{ position:absolute; right:8px; bottom:8px; background:rgba(10,31,68,.85);
         color:#fff; font-size:10.5px; padding:3px 8px; border-radius:12px; }
@@ -440,6 +449,16 @@
         <label data-i18n="sh.landmark">Landmark (optional)</label>
         <input id="r_land" placeholder="Near school / temple">
 
+        <label data-i18n="sh.loc">Delivery location on map (optional)</label>
+        <div class="mapbtns">
+          <button class="mapbtn on" id="mbNormal" onclick="setMapLayer('normal')" data-i18n="sh.mapNormal">Normal</button>
+          <button class="mapbtn" id="mbLight" onclick="setMapLayer('light')" data-i18n="sh.mapLight">Light</button>
+          <button class="mapbtn" id="mbSat" onclick="setMapLayer('sat')" data-i18n="sh.mapSat">Satellite</button>
+        </div>
+        <div id="pickMap" style="height:220px;border-radius:12px;overflow:hidden;border:1px solid var(--line);margin-bottom:8px"></div>
+        <button class="btn line sm" onclick="pickLocation()" id="locBtn" data-i18n="sh.pickLoc">📍 Set my location</button>
+        <p class="muted" id="locNote" style="font-size:12px;margin:6px 0 0" data-i18n="sh.mapHint">Map par tap karke bhi apni location laga sakte hain.</p>
+
         <label data-i18n="sh.type">Address type</label>
         <div class="chips">
           <button class="chip on" id="chipHome" onclick="setAddrType('Home')" data-i18n="sh.home">Home</button>
@@ -619,6 +638,7 @@
 <footer>© 2026 NVP ROYALS GROUP OF INDUSTRIES. All rights reserved.</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 /* ============================================================
    SUPABASE — NVP ROYALS website project
@@ -714,9 +734,30 @@ function orderCardHtml(o, ph){
   var btn = (st === "pending")
     ? "<button class='btn line sm' style='margin-top:8px' onclick=\"cancelOrder(" + o.id + ",'" + ph + "')\">" + t("mo.cancel") + "</button>"
     : "";
+
+  /* progress line */
+  var steps = "<div class='track'>" +
+    "<span class='st on'>" + t("mo.step1") + "</span>" +
+    "<span class='st " + (st === "approved" ? "on" : "") + "'>" + t("mo.step2") + "</span>" +
+    "<span class='st'>" + t("mo.step3") + "</span></div>";
+
+  /* map (agar customer ne location set ki ho) */
+  var mapHtml = "";
+  if(o.lat !== null && o.lat !== undefined && o.lng !== null && o.lng !== undefined){
+    var la = Number(o.lat), lo = Number(o.lng);
+    var d = 0.006;
+    mapHtml = "<div style='margin-top:8px'>" +
+      "<iframe style='width:100%;height:170px;border:0;border-radius:12px' loading='lazy' " +
+      "src='https://www.openstreetmap.org/export/embed.html?bbox=" + (lo-d) + "," + (la-d) + "," + (lo+d) + "," + (la+d) +
+      "&layer=mapnik&marker=" + la + "," + lo + "'></iframe>" +
+      "<a href='https://www.google.com/maps?q=" + la + "," + lo + "' target='_blank' rel='noopener' " +
+      "style='display:inline-block;margin-top:6px;color:var(--gold);font-size:12.5px'>" + t("mo.openMap") + "</a></div>";
+  }
+
   return "<div class='ord'><div class='on'>₹" + Number(o.total||0).toFixed(0) +
     "<span class='badge " + st + "'>" + st + "</span></div>" +
-    "<div class='om'>" + new Date(o.created_at).toLocaleDateString() + " · " + line + "</div>" + its + btn + "</div>";
+    "<div class='om'>" + new Date(o.created_at).toLocaleDateString() + " · " + line + "</div>" +
+    its + steps + mapHtml + btn + "</div>";
 }
 
 function showMyOrders(){
@@ -989,6 +1030,94 @@ function showCheckout(){
   if(!RCART.length){ alert("Cart khaali hai."); return; }
   fillAddr();
   shopView("shopCheckout");
+  setTimeout(initPickMap, 150);
+}
+
+var ORDER_LAT = null, ORDER_LNG = null, ORDER_DISTRICT = "";
+var PICKMAP = null, PICKMARK = null;
+
+var MAP_LAYERS = {
+  normal: { url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", attr: "© OpenStreetMap", max: 19 },
+  light:  { url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", attr: "© OpenStreetMap © CARTO", max: 20 },
+  sat:    { url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", attr: "© Esri", max: 19 }
+};
+var MAP_TILES = null, MAP_MODE = "normal";
+
+function setMapLayer(mode){
+  if(!PICKMAP || !MAP_LAYERS[mode]) return;
+  MAP_MODE = mode;
+  if(MAP_TILES) PICKMAP.removeLayer(MAP_TILES);
+  var cfg = MAP_LAYERS[mode];
+  MAP_TILES = L.tileLayer(cfg.url, { maxZoom: cfg.max, attribution: cfg.attr }).addTo(PICKMAP);
+  var ids = { normal: "mbNormal", light: "mbLight", sat: "mbSat" };
+  Object.keys(ids).forEach(function(k){
+    var b = document.getElementById(ids[k]);
+    if(b) b.classList.toggle("on", k === mode);
+  });
+  if(PICKMARK) PICKMARK.setLatLng([ORDER_LAT, ORDER_LNG]);
+}
+
+function initPickMap(){
+  if(PICKMAP || typeof L === "undefined") return;
+  var box = document.getElementById("pickMap");
+  if(!box) return;
+  PICKMAP = L.map(box).setView([22.7196, 75.8577], 12);
+  setMapLayer(MAP_MODE);
+  PICKMAP.on("click", function(e){ setPick(e.latlng.lat, e.latlng.lng, false); });
+  setTimeout(function(){ if(PICKMAP) PICKMAP.invalidateSize(); }, 300);
+  if(ORDER_LAT !== null) setPick(ORDER_LAT, ORDER_LNG, false);
+}
+
+var GEO_TIMER = null;
+
+function fillFromCoords(lat, lng){
+  if(GEO_TIMER) clearTimeout(GEO_TIMER);
+  GEO_TIMER = setTimeout(function(){
+    fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=" + lat + "&lon=" + lng, {
+      headers: { "Accept": "application/json" }
+    }).then(function(r){ return r.json(); }).then(function(j){
+      if(!j || !j.address) return;
+      var a = j.address;
+      function put(id, val){ var el = document.getElementById(id); if(el && val) el.value = val; }
+
+      /* district sahi nikalna: state_district sabse bharosemand hota hai */
+      var district = a.state_district || a.county || a.city_district || a.district ||
+                     a.city || a.town || a.village || "";
+      /* city/town alag ho to wahi, warna district */
+      var city = a.city || a.town || a.village || a.municipality || district;
+
+      put("r_pin", a.postcode);
+      put("r_city", city);
+      put("r_state", a.state);
+      put("r_loc", a.suburb || a.neighbourhood || a.village || a.hamlet || a.city_district);
+      put("r_addr", [a.house_number, a.road].filter(Boolean).join(" ") || j.display_name.split(",")[0]);
+      ORDER_DISTRICT = district;
+      var note = document.getElementById("locNote");
+      if(note && note.textContent.indexOf("✓") === -1) note.textContent = t("sh.locSet");
+    }).catch(function(){});
+  }, 700);
+}
+
+function setPick(lat, lng, recenter){
+  ORDER_LAT = Number(lat); ORDER_LNG = Number(lng);
+  if(!PICKMAP) return;
+  if(PICKMARK) PICKMARK.setLatLng([ORDER_LAT, ORDER_LNG]);
+  else PICKMARK = L.marker([ORDER_LAT, ORDER_LNG]).addTo(PICKMAP);
+  if(recenter) PICKMAP.setView([ORDER_LAT, ORDER_LNG], 16);
+  var note = document.getElementById("locNote");
+  if(note) note.textContent = t("sh.locSet") + " (" + ORDER_LAT.toFixed(5) + ", " + ORDER_LNG.toFixed(5) + ")";
+  fillFromCoords(ORDER_LAT, ORDER_LNG);
+}
+
+function pickLocation(){
+  var note = document.getElementById("locNote");
+  if(!navigator.geolocation){ note.textContent = t("sh.locFail"); return; }
+  note.textContent = "Location le rahe hain…";
+  navigator.geolocation.getCurrentPosition(function(pos){
+    setPick(pos.coords.latitude, pos.coords.longitude, true);
+  }, function(){
+    note.textContent = t("sh.locFail");
+  }, { enableHighAccuracy: true, timeout: 15000 });
 }
 
 function setAddrType(t){
@@ -1027,6 +1156,8 @@ function placeRetail(){
 
   m.className = "msg"; m.textContent = "Order bhej rahe hain…";
   var row = { name:nm, phone:ph, address:full, items:RCART, total:total, delivery_charge:del, status:"pending" };
+  if(ORDER_LAT !== null && ORDER_LNG !== null){ row.lat = ORDER_LAT; row.lng = ORDER_LNG; }
+  if(ORDER_DISTRICT){ row.district = ORDER_DISTRICT; }
   sb.from("retail_orders").insert([row]).then(function(r){
     if(r.error){ m.className="msg bad"; m.textContent = "Order nahi gaya: " + r.error.message; return; }
     var lines = RCART.map(function(x){ return "• " + x.product_name + " — " + x.qty + " " + x.unit + " × ₹" + x.rate + " = ₹" + x.amount; }).join("\n");
@@ -1035,6 +1166,7 @@ function placeRetail(){
            "\nDelivery: " + (del > 0 ? "₹" + del.toFixed(0) : "FREE") +
            "\n<b>Total: ₹" + total.toFixed(0) + "</b>");
     saveAddr({ name:nm, phone:ph, pin:pin, loc:loc, addr:ad, city:city, state:st, land:lm, type:ADDR_TYPE });
+    ORDER_LAT = null; ORDER_LNG = null; ORDER_DISTRICT = "";
     if(AC_ME && AC_ME.id){
       sb.from("profiles").update({ address_line:ad, village:loc, district:city, state:st, pin:pin })
         .eq("id", AC_ME.id).then(function(){});
@@ -1208,8 +1340,8 @@ var I18N = {
   "sh.cartTitle":"My cart","sh.priceDetails":"Price details","sh.itemsTotal":"Items total","sh.delivery":"Delivery","sh.free":"FREE","sh.total":"Total amount","sh.placeOrder":"Place order",
   "sh.deliverTo":"Delivery address","sh.name":"Full name *","sh.mobile":"Mobile number *","sh.pin":"Pincode *","sh.locality":"Locality *","sh.address":"Address (area and street) *",
   "sh.city":"City / District *","sh.state":"State *","sh.landmark":"Landmark (optional)","sh.type":"Address type","sh.home":"Home","sh.work":"Work",
-  "sh.saveDeliver":"Save and place order","sh.addrSaved":"Aapka pichhla address apne aap bhar jata hai — zarurat ho to badal dein.","sh.doneTitle":"Order placed","sh.doneText":"NVP ROYALS will call you and tell you the delivery date.","sh.more":"Shop more","sh.myOrders":"My orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check","ac.eyebrow":"My account","ac.pageTitle":"Login / My account","ac.loginTitle":"Login / New account","ac.loginHint":"Ek baar login karein — phir address aur order apne aap yaad rahenge.","ac.mobile":"Mobile number","ac.password":"Password","ac.name":"Your name (new account)","ac.login":"Login","ac.signup":"New account","ac.hello":"Welcome","ac.logout":"Sign out","ac.color":"Favourite colour (for password recovery)","ac.forgot":"Forgot password?","ac.resetTitle":"Reset password","ac.colorQ":"Favourite colour (the one you set)","ac.newPass":"New password","ac.resetBtn":"Set new password","ac.cancel":"Cancel",
-  "mo.eyebrow":"My orders","mo.title":"My orders","mo.btn":"My orders","mo.sub":"Aapke order aur unka status. Jo order abhi confirm nahi hua, use cancel kar sakte hain.","mo.cancel":"Cancel order","mo.cancelled":"Order cancel ho gaya","mo.old":"Old orders","mo.hideOld":"Hide old orders",
+  "sh.saveDeliver":"Save and place order","sh.loc":"Delivery location on map (optional)","sh.pickLoc":"📍 Set my location","sh.locSet":"Location set ✓","sh.mapHint":"Map par tap karein — pincode, city, state apne aap bhar jayenge.","sh.mapNormal":"Normal","sh.mapLight":"Light","sh.mapSat":"Satellite","sh.locFail":"Location nahi mili — phone me location permission dein.","sh.addrSaved":"Aapka pichhla address apne aap bhar jata hai — zarurat ho to badal dein.","sh.doneTitle":"Order placed","sh.doneText":"NVP ROYALS will call you and tell you the delivery date.","sh.more":"Shop more","sh.myOrders":"My orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check","ac.eyebrow":"My account","ac.pageTitle":"Login / My account","ac.loginTitle":"Login / New account","ac.loginHint":"Ek baar login karein — phir address aur order apne aap yaad rahenge.","ac.mobile":"Mobile number","ac.password":"Password","ac.name":"Your name (new account)","ac.login":"Login","ac.signup":"New account","ac.hello":"Welcome","ac.logout":"Sign out","ac.color":"Favourite colour (for password recovery)","ac.forgot":"Forgot password?","ac.resetTitle":"Reset password","ac.colorQ":"Favourite colour (the one you set)","ac.newPass":"New password","ac.resetBtn":"Set new password","ac.cancel":"Cancel",
+  "mo.eyebrow":"My orders","mo.title":"My orders","mo.btn":"My orders","mo.sub":"Aapke order aur unka status. Jo order abhi confirm nahi hua, use cancel kar sakte hain.","mo.cancel":"Cancel order","mo.cancelled":"Order cancel ho gaya","mo.old":"Old orders","mo.hideOld":"Hide old orders","mo.step1":"Order placed","mo.step2":"Accepted","mo.step3":"Delivered","mo.openMap":"Open in Google Maps →",
   "pr.eyebrow":"Our Products","pr.title":"Products","pr.sub":"Choose a product, add it to the cart, and place your order with your name and address. No login needed.",
   "dl.eyebrow":"Dealership","dl.title":"Become a Distributor",
   "dl.sub":"Fill this form. We will check your area — if no distributor is there, we will approve you and message you on WhatsApp.",
@@ -1253,8 +1385,8 @@ var I18N = {
   "sh.cartTitle":"मेरी टोकरी","sh.priceDetails":"कीमत का ब्यौरा","sh.itemsTotal":"सामान का कुल","sh.delivery":"डिलीवरी","sh.free":"मुफ़्त","sh.total":"कुल राशि","sh.placeOrder":"ऑर्डर करें",
   "sh.deliverTo":"डिलीवरी का पता","sh.name":"पूरा नाम *","sh.mobile":"मोबाइल नंबर *","sh.pin":"पिनकोड *","sh.locality":"इलाका *","sh.address":"पता (एरिया और स्ट्रीट) *",
   "sh.city":"शहर / ज़िला *","sh.state":"राज्य *","sh.landmark":"लैंडमार्क (वैकल्पिक)","sh.type":"पते का प्रकार","sh.home":"घर","sh.work":"काम",
-  "sh.saveDeliver":"सेव करें और ऑर्डर करें","sh.addrSaved":"आपका पिछला पता अपने आप भर जाता है — ज़रूरत हो तो बदल दें।","sh.doneTitle":"ऑर्डर हो गया","sh.doneText":"NVP ROYALS आपको कॉल करके डिलीवरी की तारीख बताएगा।","sh.more":"और खरीदें","sh.myOrders":"मेरे ऑर्डर","sh.myOrdersHint":"अपना मोबाइल नंबर डालें — आपके ऑर्डर और उनका स्टेटस दिख जाएगा।","sh.checkOrders":"देखें","ac.eyebrow":"मेरा अकाउंट","ac.pageTitle":"लॉगिन / मेरा अकाउंट","ac.loginTitle":"लॉगिन / नया अकाउंट","ac.loginHint":"एक बार लॉगिन करें — फिर पता और ऑर्डर अपने आप याद रहेंगे।","ac.mobile":"मोबाइल नंबर","ac.password":"पासवर्ड","ac.name":"आपका नाम (नया अकाउंट)","ac.login":"लॉगिन","ac.signup":"नया अकाउंट","ac.hello":"नमस्ते","ac.logout":"साइन आउट","ac.color":"पसंदीदा रंग (पासवर्ड भूलने पर काम आएगा)","ac.forgot":"पासवर्ड भूल गए?","ac.resetTitle":"पासवर्ड बदलें","ac.colorQ":"पसंदीदा रंग (जो आपने रखा था)","ac.newPass":"नया पासवर्ड","ac.resetBtn":"नया पासवर्ड सेट करें","ac.cancel":"रद्द करें",
-  "mo.eyebrow":"मेरे ऑर्डर","mo.title":"मेरे ऑर्डर","mo.btn":"मेरे ऑर्डर","mo.sub":"आपके ऑर्डर और उनका स्टेटस। जो ऑर्डर अभी कन्फर्म नहीं हुआ, उसे रद्द कर सकते हैं।","mo.cancel":"ऑर्डर रद्द करें","mo.cancelled":"ऑर्डर रद्द हो गया","mo.old":"पुराने ऑर्डर","mo.hideOld":"पुराने ऑर्डर छिपाएँ",
+  "sh.saveDeliver":"सेव करें और ऑर्डर करें","sh.loc":"मैप पर डिलीवरी लोकेशन (वैकल्पिक)","sh.pickLoc":"📍 मेरी लोकेशन सेट करें","sh.locSet":"लोकेशन सेट हो गई ✓","sh.mapHint":"मैप पर टैप करें — पिनकोड, सिटी, स्टेट अपने आप भर जाएँगे।","sh.mapNormal":"नॉर्मल","sh.mapLight":"लाइट","sh.mapSat":"सैटेलाइट","sh.locFail":"लोकेशन नहीं मिली — फोन में लोकेशन की अनुमति दें।","sh.addrSaved":"आपका पिछला पता अपने आप भर जाता है — ज़रूरत हो तो बदल दें।","sh.doneTitle":"ऑर्डर हो गया","sh.doneText":"NVP ROYALS आपको कॉल करके डिलीवरी की तारीख बताएगा।","sh.more":"और खरीदें","sh.myOrders":"मेरे ऑर्डर","sh.myOrdersHint":"अपना मोबाइल नंबर डालें — आपके ऑर्डर और उनका स्टेटस दिख जाएगा।","sh.checkOrders":"देखें","ac.eyebrow":"मेरा अकाउंट","ac.pageTitle":"लॉगिन / मेरा अकाउंट","ac.loginTitle":"लॉगिन / नया अकाउंट","ac.loginHint":"एक बार लॉगिन करें — फिर पता और ऑर्डर अपने आप याद रहेंगे।","ac.mobile":"मोबाइल नंबर","ac.password":"पासवर्ड","ac.name":"आपका नाम (नया अकाउंट)","ac.login":"लॉगिन","ac.signup":"नया अकाउंट","ac.hello":"नमस्ते","ac.logout":"साइन आउट","ac.color":"पसंदीदा रंग (पासवर्ड भूलने पर काम आएगा)","ac.forgot":"पासवर्ड भूल गए?","ac.resetTitle":"पासवर्ड बदलें","ac.colorQ":"पसंदीदा रंग (जो आपने रखा था)","ac.newPass":"नया पासवर्ड","ac.resetBtn":"नया पासवर्ड सेट करें","ac.cancel":"रद्द करें",
+  "mo.eyebrow":"मेरे ऑर्डर","mo.title":"मेरे ऑर्डर","mo.btn":"मेरे ऑर्डर","mo.sub":"आपके ऑर्डर और उनका स्टेटस। जो ऑर्डर अभी कन्फर्म नहीं हुआ, उसे रद्द कर सकते हैं।","mo.cancel":"ऑर्डर रद्द करें","mo.cancelled":"ऑर्डर रद्द हो गया","mo.old":"पुराने ऑर्डर","mo.hideOld":"पुराने ऑर्डर छिपाएँ","mo.step1":"ऑर्डर मिला","mo.step2":"स्वीकार हुआ","mo.step3":"डिलीवर हुआ","mo.openMap":"Google Maps में खोलें →",
   "pr.eyebrow":"हमारे उत्पाद","pr.title":"उत्पाद","pr.sub":"उत्पाद चुनें, टोकरी में डालें और अपना नाम-पता देकर ऑर्डर करें। लॉगिन की ज़रूरत नहीं।",
   "dl.eyebrow":"डीलरशिप","dl.title":"डिस्ट्रीब्यूटर बनें",
   "dl.sub":"यह फ़ॉर्म भरें। हम आपका इलाका देखेंगे — अगर वहाँ कोई डिस्ट्रीब्यूटर नहीं है, तो हम आपको मंज़ूरी देंगे और WhatsApp पर मैसेज करेंगे।",
@@ -1300,7 +1432,7 @@ var I18N = {
   "sh.deliverTo":"Delivery ka pata","sh.name":"Poora naam *","sh.mobile":"Mobile number *","sh.pin":"Pincode *","sh.locality":"Ilaaka *","sh.address":"Pata (area aur street) *",
   "sh.city":"Shehar / zila *","sh.state":"Rajya *","sh.landmark":"Landmark (optional)","sh.type":"Pate ka type","sh.home":"Ghar","sh.work":"Kaam",
   "sh.saveDeliver":"Save karein aur order karein","sh.addrSaved":"Aapka pichhla address apne aap bhar jata hai — zarurat ho to badal dein.","sh.doneTitle":"Order ho gaya","sh.doneText":"NVP ROYALS aapko call karke delivery ki tareekh batayega.","sh.more":"Aur khareedein","sh.myOrders":"Mere orders","sh.myOrdersHint":"Apna mobile number daalein — aapke order aur unka status dikh jayega.","sh.checkOrders":"Check","ac.eyebrow":"My account","ac.pageTitle":"Login / My account","ac.loginTitle":"Login / New account","ac.loginHint":"Ek baar login karein — phir address aur order apne aap yaad rahenge.","ac.mobile":"Mobile number","ac.password":"Password","ac.name":"Your name (new account)","ac.login":"Login","ac.signup":"New account","ac.hello":"Welcome","ac.logout":"Sign out","ac.color":"Favourite colour (for password recovery)","ac.forgot":"Forgot password?","ac.resetTitle":"Reset password","ac.colorQ":"Favourite colour (the one you set)","ac.newPass":"New password","ac.resetBtn":"Set new password","ac.cancel":"Cancel",
-  "mo.eyebrow":"My orders","mo.title":"My orders","mo.btn":"My orders","mo.sub":"Aapke order aur unka status. Jo order abhi confirm nahi hua, use cancel kar sakte hain.","mo.cancel":"Cancel order","mo.cancelled":"Order cancel ho gaya","mo.old":"Old orders","mo.hideOld":"Hide old orders",
+  "mo.eyebrow":"My orders","mo.title":"My orders","mo.btn":"My orders","mo.sub":"Aapke order aur unka status. Jo order abhi confirm nahi hua, use cancel kar sakte hain.","mo.cancel":"Cancel order","mo.cancelled":"Order cancel ho gaya","mo.old":"Old orders","mo.hideOld":"Hide old orders","mo.step1":"Order placed","mo.step2":"Accepted","mo.step3":"Delivered","mo.openMap":"Open in Google Maps →",
   "pr.eyebrow":"Hamare Products","pr.title":"Products","pr.sub":"Product chunein, cart mein daalein aur naam-pata dekar order karein. Login ki zaroorat nahi.",
   "dl.eyebrow":"Dealership","dl.title":"Distributor Banein",
   "dl.sub":"Ye form bharein. Hum aapka ilaaka dekhenge — agar wahan koi distributor nahi hai, to hum aapko approval denge aur WhatsApp par message karenge.",
